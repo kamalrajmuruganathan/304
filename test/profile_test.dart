@@ -3,6 +3,8 @@
 // ============================================================================
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:game304/l10n/app_localizations.dart';
 import 'package:game304/main.dart';
@@ -62,6 +64,8 @@ void main() {
     expect(prefs.getString('name304'), 'Kamal');
     expect(prefs.getInt('avatar304'), 3);
 
+    await openSettings(t);
+
     // dos « Émeraude » verrouillé (0 partie gagnée) : non sélectionnable
     final emerald = find.byKey(const ValueKey('back-emerald'));
     await t.ensureVisible(emerald);
@@ -81,7 +85,9 @@ void main() {
     expect(prefs.getString('back304'), 'emerald');
     // toujours verrouillé : « Rubis » (3 parties)
     expect(
-        t.widget<ChoiceChip>(find.byKey(const ValueKey('back-ruby'))).onSelected,
+        t
+            .widget<ChoiceChip>(find.byKey(const ValueKey('back-ruby')))
+            .onSelected,
         isNull);
     stats.value = const Stats();
     cardBack.value = 'royal';
@@ -91,8 +97,11 @@ void main() {
 
   test('préférence d\'un objet encore verrouillé : repli sur le défaut',
       () async {
-    SharedPreferences.setMockInitialValues(
-        {'back304': 'peacock', 'felt304': 'crimson', 'stats304': '{"gamesWon":2}'});
+    SharedPreferences.setMockInitialValues({
+      'back304': 'peacock',
+      'felt304': 'crimson',
+      'stats304': '{"gamesWon":2}'
+    });
     await loadSettings();
     expect(cardBack.value, 'royal', reason: 'Paon : 8 parties');
     expect(felt.value, 'crimson', reason: 'Bordeaux : 2 parties, débloqué');

@@ -4,6 +4,8 @@
 // ============================================================================
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:game304/main.dart';
 import 'package:game304/ui/skin.dart';
@@ -21,6 +23,7 @@ void main() {
     addTearDown(t.view.reset);
     await t.pumpWidget(const Game304App(locale: Locale('fr')));
     expect(skinCode.value, 'cristal');
+    await openSettings(t);
     for (final code in ['temple', 'nuit', 'bois', 'cristal']) {
       await t.ensureVisible(find.byKey(ValueKey('skin-$code')));
       await t.tap(find.byKey(ValueKey('skin-$code')));
@@ -48,8 +51,7 @@ void main() {
       skinCode.value = code;
       addTearDown(() => skinCode.value = kDefaultSkin);
       expect(
-          await playSolo(t, size: const Size(360, 640), deals: 4, seed: 1),
-          4);
+          await playSolo(t, size: const Size(360, 640), deals: 4, seed: 1), 4);
     });
   }
 }

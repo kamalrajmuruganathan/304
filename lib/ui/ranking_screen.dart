@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../achievements.dart';
 import '../l10n/app_localizations.dart';
 import '../net/ranking.dart';
 import '../settings.dart';
@@ -76,6 +77,7 @@ class _RankingScreenState extends State<RankingScreen>
     if (c.isEmpty) return;
     await _run(() async {
       final name = await Ranking.instance.addFriend(c);
+      await unlockAchievements(const ['friend']);
       _code.clear();
       _info = l.rankAdded(name.isEmpty ? c.toUpperCase() : name);
       final b = await Ranking.instance.board();

@@ -54,7 +54,8 @@ void main() {
         }
         final played = r.tricks.take(k).fold(0, (a, t) => a + t.cards.length);
         final indPlayed = r.indicator != null && !r.indicatorAfter(k) ? 1 : 0;
-        expect(left, cards - played + indPlayed, reason: 'graine $seed, pli $k');
+        expect(left, cards - played + indPlayed,
+            reason: 'graine $seed, pli $k');
       }
       // à la fin, seul le partenaire écarté (PCC) garde des cartes
       for (var s = 0; s < 4; s++) {

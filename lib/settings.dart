@@ -172,7 +172,15 @@ Future<void> setVibrate(String v) async {
 /// Apparence (comme `back304` / `felt304` du prototype).
 final ValueNotifier<String> cardBack = ValueNotifier<String>('royal');
 final ValueNotifier<String> felt = ValueNotifier<String>('green');
-const kBacks = ['royal', 'classic', 'dark', 'emerald', 'ruby', 'peacock'];
+const kBacks = [
+  'royal',
+  'classic',
+  'dark',
+  'emerald',
+  'ruby',
+  'peacock',
+  'trophy'
+];
 const kFelts = ['green', 'blue', 'violet', 'crimson', 'midnight', 'sand'];
 
 /// Dos de cartes et tapis à débloquer : nombre de parties solo gagnées
@@ -273,6 +281,14 @@ BoxDecoration cardBackDecoration({double radius = 7}) {
           stops: [0, 0.5, 0.5, 1],
           tileMode: TileMode.repeated,
         ),
+      );
+    case 'trophy': // récompense des succès (lib/achievements.dart)
+      return BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: const Color(0xFFFFE08A), width: 1.5),
+        gradient: const RadialGradient(
+            colors: [Color(0xFFFFD45C), Color(0xFFC08A1E), Color(0xFF5E3D07)],
+            stops: [0, 0.55, 1]),
       );
     case 'peacock':
       return BoxDecoration(

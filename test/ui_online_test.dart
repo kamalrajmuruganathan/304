@@ -410,6 +410,55 @@ void main() {
     avatar.value = 0;
   }, timeout: const Timeout(Duration(minutes: 2)));
 
+  testWidgets(
+      'à deux contre les bots : table créée, invitation, ami en partenaire',
+      (tester) async {
+    HttpOverrides.global = null;
+    SharedPreferences.setMockInitialValues({});
+    serverUrl = 'ws://127.0.0.1:$port/ws';
+    tester.view.physicalSize = const Size(360, 640) * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final l = lookupAppLocalizations(const Locale('fr'));
+    await tester.pumpWidget(const MaterialApp(
+        locale: Locale('fr'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: OnlineLobbyScreen(autoCreate: true)));
+    await waitFor(
+        tester, () => find.byType(OnlineGameScreen).evaluate().isNotEmpty);
+    final screen =
+        tester.widget<OnlineGameScreen>(find.byType(OnlineGameScreen));
+    expect(screen.openInvite, isTrue);
+    final me = screen.client;
+    await waitFor(tester, () => me.code != null && me.last != null);
+    expect(me.seat, 0);
+    expect(me.last!.started, isFalse); // salle d'attente
+    // l'invitation s'ouvre seule (en test : lien copié)
+    await waitFor(tester, () => find.text(l.linkCopied).evaluate().isNotEmpty);
+    // l'ami rejoint avec le code : il est le partenaire (Nord)
+    int? seat;
+    await tester.runAsync(() async {
+      final friend = GameClient('ws://127.0.0.1:$port/ws');
+      final joined = Completer<int>();
+      final sub = friend.events.listen((m) {
+        if (m['t'] == 'joined' && !joined.isCompleted) {
+          joined.complete((m['seat'] as num).toInt());
+        }
+      });
+      friend
+        ..connect()
+        ..join(me.code!, 'Ami');
+      seat = await joined.future.timeout(const Duration(seconds: 20));
+      await sub.cancel();
+      friend.dispose();
+    });
+    expect(seat, 2);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
   testWidgets('spectateur (tamoul, 360×640) : table vue, aucune carte jouable',
       (tester) async {
     HttpOverrides.global = null;

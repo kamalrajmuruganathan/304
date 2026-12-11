@@ -5,11 +5,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'l10n/app_localizations.dart';
+import 'achievements.dart';
 import 'daily.dart';
 import 'pwa.dart';
 import 'net/ranking.dart';
 import 'settings.dart';
 import 'tournament.dart';
+import 'ui/achievements_screen.dart';
+import 'ui/feedback.dart';
 import 'ui/game_screen.dart';
 import 'ui/online_screen.dart';
 import 'ui/profile.dart';
@@ -49,6 +52,9 @@ Future<void> main() async {
   await loadDaily();
   await Ranking.load();
   await loadTour();
+  await loadAchievements();
+  // dos « Trophée » choisi mais plus mérité (données effacées) : repli
+  if (cardBack.value == 'trophy' && !trophyUnlocked()) cardBack.value = 'royal';
   // appli Android ouverte par un lien d'invitation (game304://table/ABCD)
   String? code;
   if (!kIsWeb) {
@@ -201,7 +207,36 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                   ),
-                  const SizedBox(height: 40),
+                  // nouveau joueur (aucune donne jouée) : apprendre d'abord
+                  ValueListenableBuilder(
+                    valueListenable: stats,
+                    builder: (context, st, _) => st.played > 0
+                        ? const SizedBox(height: 40)
+                        : Padding(
+                            padding: const EdgeInsets.only(top: 20, bottom: 16),
+                            child: SkinCard(
+                              key: const ValueKey('new-player'),
+                              title: l.newPlayerTitle,
+                              child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Text(l.newPlayerText),
+                                    const SizedBox(height: 10),
+                                    FilledButton.icon(
+                                      key: const ValueKey('new-player-learn'),
+                                      onPressed: () => Navigator.of(context)
+                                          .push(MaterialPageRoute(
+                                              builder: (_) =>
+                                                  const TutorialScreen())),
+                                      icon:
+                                          const Icon(Icons.menu_book_outlined),
+                                      label: Text(l.learn304),
+                                    ),
+                                  ]),
+                            ),
+                          ),
+                  ),
                   // partie solo interrompue (app fermée) : la reprendre
                   ValueListenableBuilder(
                     valueListenable: soloSave,
@@ -294,89 +329,97 @@ class _HomeScreenState extends State<HomeScreen> {
                     },
                   ),
                   const SizedBox(height: 12),
-                  // table publique : d'autres joueurs, sans code
+                  // partie courte : 5 donnes, pour les joueurs pressés
                   SizedBox(
                       width: double.infinity,
                       child: OutlinedButton.icon(
-                        key: const ValueKey('home-public'),
+                        key: const ValueKey('home-short'),
                         onPressed: () => Navigator.of(context).push(
                             MaterialPageRoute(
-                                builder: (_) =>
-                                    const OnlineLobbyScreen(autoQuick: true))),
-                        icon: const Icon(Icons.public),
+                                builder: (_) => const GameScreen(short: true))),
+                        icon: const Icon(Icons.timer_outlined),
                         label: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 6),
-                          child:
-                              Text(l.publicTable, textAlign: TextAlign.center),
-                        ),
-                      )),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                                builder: (_) => const OnlineLobbyScreen())),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 24, vertical: 6),
-                          child: Text(l.privateTableFriends,
+                          child: Text('${l.shortGame}\n${l.shortGameSub}',
                               textAlign: TextAlign.center),
                         ),
                       )),
-                  const SizedBox(height: 12),
-                  // classement entre amis (Supabase, activé à la demande)
-                  SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        key: const ValueKey('home-ranking'),
-                        onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                                builder: (_) => const RankingScreen())),
-                        icon: const Icon(Icons.emoji_events_outlined),
-                        label: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: Text(l.rankTitle, textAlign: TextAlign.center),
-                        ),
-                      )),
-                  const SizedBox(height: 12),
-                  // web : installer l'appli (jouable sans internet en solo)
-                  ValueListenableBuilder<bool>(
-                    valueListenable: pwaInstallable,
-                    builder: (context, can, _) => can || pwaIosHint
-                        ? Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: TextButton.icon(
-                              key: const ValueKey('install-app'),
-                              onPressed: () => can
-                                  ? installPwa()
-                                  : showDialog<void>(
-                                      context: context,
-                                      builder: (ctx) => AlertDialog(
-                                            title: Text(l.installApp),
-                                            content: Text(
-                                                '${l.installIos}\n\n${l.installInfo}'),
-                                            actions: [
-                                              TextButton(
-                                                  onPressed: () =>
-                                                      Navigator.of(ctx).pop(),
-                                                  child: Text(l.close)),
-                                            ],
-                                          )),
-                              icon: const Icon(Icons.install_mobile),
-                              label: Text(l.installApp),
-                            ),
-                          )
-                        : const SizedBox.shrink(),
+                  const SizedBox(height: 4),
+                  // avec d'autres joueurs : regroupés dans une carte
+                  SkinCard(
+                    title: l.playWithOthers,
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // à deux contre les bots : table privée + invitation
+                          SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
+                                key: const ValueKey('home-duo'),
+                                onPressed: () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                        builder: (_) => const OnlineLobbyScreen(
+                                            autoCreate: true))),
+                                icon: const Icon(Icons.people_alt_outlined),
+                                label: Padding(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 6),
+                                  child: Text('${l.duoTitle}\n${l.duoSub}',
+                                      textAlign: TextAlign.center),
+                                ),
+                              )),
+                          const SizedBox(height: 12),
+                          // table publique : d'autres joueurs, sans code
+                          SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
+                                key: const ValueKey('home-public'),
+                                onPressed: () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                        builder: (_) => const OnlineLobbyScreen(
+                                            autoQuick: true))),
+                                icon: const Icon(Icons.public),
+                                label: Padding(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 6),
+                                  child: Text(l.publicTable,
+                                      textAlign: TextAlign.center),
+                                ),
+                              )),
+                          const SizedBox(height: 12),
+                          SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton(
+                                onPressed: () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                        builder: (_) =>
+                                            const OnlineLobbyScreen())),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 24, vertical: 6),
+                                  child: Text(l.privateTableFriends,
+                                      textAlign: TextAlign.center),
+                                ),
+                              )),
+                          const SizedBox(height: 12),
+                          // classement entre amis (Supabase, activé à la demande)
+                          SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
+                                key: const ValueKey('home-ranking'),
+                                onPressed: () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                        builder: (_) => const RankingScreen())),
+                                icon: const Icon(Icons.emoji_events_outlined),
+                                label: Padding(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 6),
+                                  child: Text(l.rankTitle,
+                                      textAlign: TextAlign.center),
+                                ),
+                              )),
+                        ]),
                   ),
-                  TextButton.icon(
-                    onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                            builder: (_) => const TutorialScreen())),
-                    icon: const Icon(Icons.menu_book_outlined),
-                    label: Text(l.learn304),
-                  ),
-                  const SizedBox(height: 10),
                   SkinCard(
                     title: l.language,
                     child: Wrap(
@@ -395,6 +438,107 @@ class _HomeScreenState extends State<HomeScreen> {
                       ],
                     ),
                   ),
+                  const SizedBox(height: 6),
+                  // liens secondaires : apprendre, réglages, succès, avis, installer
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 4,
+                    runSpacing: 4,
+                    children: [
+                      TextButton.icon(
+                        key: const ValueKey('open-learn'),
+                        onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                                builder: (_) => const TutorialScreen())),
+                        icon: const Icon(Icons.menu_book_outlined),
+                        label: Text(l.learn304),
+                      ),
+                      TextButton.icon(
+                        key: const ValueKey('open-settings'),
+                        onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                                builder: (_) => const SettingsScreen())),
+                        icon: const Icon(Icons.settings_outlined),
+                        label: Text(l.settingsTitle),
+                      ),
+                      ValueListenableBuilder(
+                        valueListenable: achievements,
+                        builder: (context, ach, _) => TextButton.icon(
+                          key: const ValueKey('open-achievements'),
+                          onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                  builder: (_) => const AchievementsScreen())),
+                          icon: const Icon(Icons.emoji_events_outlined),
+                          label: Text(
+                              '${l.achTitle} ${ach.length}/${kAchievements.length}'),
+                        ),
+                      ),
+                      TextButton.icon(
+                        key: const ValueKey('open-feedback'),
+                        onPressed: () => showFeedbackDialog(context),
+                        icon: const Icon(Icons.rate_review_outlined),
+                        label: Text(l.fbTitle),
+                      ),
+                      // web : installer l'appli (jouable sans internet en solo)
+                      ValueListenableBuilder<bool>(
+                        valueListenable: pwaInstallable,
+                        builder: (context, can, _) => can || pwaIosHint
+                            ? TextButton.icon(
+                                key: const ValueKey('install-app'),
+                                onPressed: () => can
+                                    ? installPwa()
+                                    : showDialog<void>(
+                                        context: context,
+                                        builder: (ctx) => AlertDialog(
+                                              title: Text(l.installApp),
+                                              content: Text(
+                                                  '${l.installIos}\n\n${l.installInfo}'),
+                                              actions: [
+                                                TextButton(
+                                                    onPressed: () =>
+                                                        Navigator.of(ctx).pop(),
+                                                    child: Text(l.close)),
+                                              ],
+                                            )),
+                                icon: const Icon(Icons.install_mobile),
+                                label: Text(l.installApp),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Réglages : apparence, niveau des adversaires, options (déplacés de
+/// l'accueil pour l'alléger ; la langue reste sur l'accueil).
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    Theme.of(context); // suit le thème choisi
+    return Scaffold(
+      appBar: AppBar(title: Text(l.settingsTitle)),
+      body: Ambiance(
+        child: SafeArea(
+          child: ValueListenableBuilder<String>(
+            valueListenable: skinCode, // tapis : seulement dans le thème Bois
+            // colonne défilante : toutes les options construites d'emblée
+            builder: (context, _, __) => SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                   // apparence : thème (comme Thaayam), dos des cartes, tapis
                   SkinCard(
                     title: l.appearance,
@@ -413,6 +557,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 'emerald': l.backEmerald,
                                 'ruby': l.backRuby,
                                 'peacock': l.backPeacock,
+                                'trophy': l.backTrophy,
                               },
                               onSelect: setCardBack,
                               lockKind: 'back',
@@ -512,7 +657,6 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ]),
                   ),
-                  const SizedBox(height: 24),
                 ],
               ),
             ),
@@ -621,34 +765,52 @@ class _OptionRow extends StatelessWidget {
             valueListenable: notifier,
             builder: (context, v, _) => ValueListenableBuilder(
               valueListenable: stats, // parties gagnées : déverrouillages
-              builder: (context, st, _) => Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final e in options.entries)
-                    if (lockKind != null &&
-                        winsToUnlock(lockKind!, e.key, st.gamesWon) > 0)
-                      // verrouillé : cadenas + nombre de parties à gagner
-                      Tooltip(
-                        message: AppLocalizations.of(context)!
-                            .unlockHint(kUnlockWins['$lockKind:${e.key}']!),
-                        triggerMode: TooltipTriggerMode.tap,
-                        child: ChoiceChip(
+              builder: (context, st, _) => ValueListenableBuilder(
+                valueListenable: achievements, // dos « Trophée »
+                builder: (context, ach, _) => Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final e in options.entries)
+                      if (lockKind == 'back' &&
+                          e.key == 'trophy' &&
+                          !trophyUnlocked(ach.length))
+                        Tooltip(
+                          message: AppLocalizations.of(context)!
+                              .trophyHint(kTrophyAt),
+                          triggerMode: TooltipTriggerMode.tap,
+                          child: ChoiceChip(
+                            key: ValueKey('$keyPrefix-${e.key}'),
+                            avatar: const Icon(Icons.lock, size: 16),
+                            label: Text(e.value),
+                            selected: false,
+                            onSelected: null,
+                          ),
+                        )
+                      else if (lockKind != null &&
+                          winsToUnlock(lockKind!, e.key, st.gamesWon) > 0)
+                        // verrouillé : cadenas + nombre de parties à gagner
+                        Tooltip(
+                          message: AppLocalizations.of(context)!
+                              .unlockHint(kUnlockWins['$lockKind:${e.key}']!),
+                          triggerMode: TooltipTriggerMode.tap,
+                          child: ChoiceChip(
+                            key: ValueKey('$keyPrefix-${e.key}'),
+                            avatar: const Icon(Icons.lock, size: 16),
+                            label: Text(e.value),
+                            selected: false,
+                            onSelected: null,
+                          ),
+                        )
+                      else
+                        ChoiceChip(
                           key: ValueKey('$keyPrefix-${e.key}'),
-                          avatar: const Icon(Icons.lock, size: 16),
                           label: Text(e.value),
-                          selected: false,
-                          onSelected: null,
+                          selected: v == e.key,
+                          onSelected: (_) => onSelect(e.key),
                         ),
-                      )
-                    else
-                      ChoiceChip(
-                        key: ValueKey('$keyPrefix-${e.key}'),
-                        label: Text(e.value),
-                        selected: v == e.key,
-                        onSelected: (_) => onSelect(e.key),
-                      ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

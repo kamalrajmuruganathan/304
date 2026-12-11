@@ -9,6 +9,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers.dart';
 import 'package:game304/l10n/app_localizations.dart';
 import 'package:game304/main.dart';
 import 'package:game304/settings.dart';
@@ -108,6 +110,7 @@ void main() {
       skinCode.value = kDefaultSkin;
     });
     await t.pumpWidget(const Game304App(locale: Locale('fr')));
+    await openSettings(t);
     await t.ensureVisible(find.byKey(const ValueKey('back-dark')));
     await t.tap(find.byKey(const ValueKey('back-dark')));
     // le tapis se choisit dans le thème Bois (les autres ont leur table)
@@ -126,6 +129,7 @@ void main() {
   testWidgets('accueil : réglage du son', (t) async {
     addTearDown(() => sound.value = 'off');
     await t.pumpWidget(const Game304App(locale: Locale('fr')));
+    await openSettings(t);
     await t.ensureVisible(find.byKey(const ValueKey('sound-on')));
     await t.tap(find.byKey(const ValueKey('sound-on')));
     await t.pumpAndSettle();
@@ -142,6 +146,7 @@ void main() {
       vibrate.value = 'on';
     });
     await t.pumpWidget(const Game304App(locale: Locale('fr')));
+    await openSettings(t);
     for (final k in ['size-large', 'deck-four', 'vibe-off']) {
       await t.ensureVisible(find.byKey(ValueKey(k)));
       await t.tap(find.byKey(ValueKey(k)));
@@ -178,8 +183,10 @@ void main() {
     expect(intent, contains('S.browser_fallback_url=https%3A%2F%2Fgithub.com'));
     expect(intent, endsWith(';end'));
     // l'adresse que lit l'appli donne bien la table de départ
-    expect(tableFromUrl(Uri.parse(intent.replaceFirst('intent:', 'game304:')
-        .split('#').first)), 'AB12');
+    expect(
+        tableFromUrl(Uri.parse(
+            intent.replaceFirst('intent:', 'game304:').split('#').first)),
+        'AB12');
   });
 
   testWidgets('lien d\'invitation : salon ouvert, code pré-rempli', (t) async {
@@ -193,6 +200,7 @@ void main() {
   testWidgets('accueil : vitesse des bots', (t) async {
     addTearDown(() => botSpeed.value = 1);
     await t.pumpWidget(const Game304App(locale: Locale('fr')));
+    await openSettings(t);
     await t.ensureVisible(find.byKey(const ValueKey('speed-0.5')));
     await t.tap(find.byKey(const ValueKey('speed-0.5')));
     await t.pumpAndSettle();
