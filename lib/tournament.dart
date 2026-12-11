@@ -18,6 +18,12 @@ const kTourLevels = ['easy', 'normal', 'hard'];
 const kTourDeals = 6;
 const _kPref = 'tour304';
 
+/// Match court terminé ? (une équipe à 0 jeton, ou [limit] donnes jouées et
+/// une équipe devant ; égalité : donnes décisives). Sert au tournoi (6 donnes)
+/// et à la partie courte (5 donnes).
+bool matchFinished(int deals, int ns, int ew, int limit) =>
+    ns <= 0 || ew <= 0 || (deals >= limit && ns != ew);
+
 @immutable
 class TourState {
   final int round; // 0 quart, 1 demi, 2 finale
@@ -25,18 +31,24 @@ class TourState {
   final int ns, ew; // jetons du match
   final int dealer;
   final int titles; // tournois gagnés (gardé d'un tournoi à l'autre)
+  // statistiques gardées d'un tournoi à l'autre
+  final int won, lost; // matchs gagnés / perdus
+  final int best; // meilleur tour atteint (0 quart, 1 demi, 2 finale)
   const TourState(
       {this.round = 0,
       this.deal = 0,
       this.ns = 11,
       this.ew = 11,
       this.dealer = 0,
-      this.titles = 0});
+      this.titles = 0,
+      this.won = 0,
+      this.lost = 0,
+      this.best = 0});
 
   String get level => kTourLevels[round];
 
   /// Match terminé ? (0 jeton, ou 6 donnes et une équipe devant)
-  bool get matchOver => ns <= 0 || ew <= 0 || (deal >= kTourDeals && ns != ew);
+  bool get matchOver => matchFinished(deal, ns, ew, kTourDeals);
   bool get matchWon => matchOver && ns > ew;
 
   /// Donne en plus (égalité après 6 donnes).
@@ -45,22 +57,49 @@ class TourState {
   /// Au début : rien à reprendre.
   bool get fresh => round == 0 && deal == 0;
 
+  TourState _with(
+          {int? round,
+          int? deal,
+          int? ns,
+          int? ew,
+          int? dealer,
+          int? titles,
+          int? won,
+          int? lost,
+          int? best}) =>
+      TourState(
+          round: round ?? this.round,
+          deal: deal ?? this.deal,
+          ns: ns ?? this.ns,
+          ew: ew ?? this.ew,
+          dealer: dealer ?? this.dealer,
+          titles: titles ?? this.titles,
+          won: won ?? this.won,
+          lost: lost ?? this.lost,
+          best: best ?? this.best);
+
   /// Après une donne : nouveaux jetons et donneur.
-  TourState afterDeal(int ns, int ew, int dealer) => TourState(
-      round: round,
-      deal: deal + 1,
-      ns: ns,
-      ew: ew,
-      dealer: dealer,
-      titles: titles);
+  TourState afterDeal(int ns, int ew, int dealer) =>
+      _with(deal: deal + 1, ns: ns, ew: ew, dealer: dealer);
 
   /// Match gagné : tour suivant ; finale gagnée : titre + nouveau tournoi.
   TourState next() => round >= kTourLevels.length - 1
-      ? TourState(titles: titles + 1)
-      : TourState(round: round + 1, dealer: dealer, titles: titles);
+      ? TourState(
+          titles: titles + 1,
+          won: won + 1,
+          lost: lost,
+          best: kTourLevels.length - 1)
+      : TourState(
+          round: round + 1,
+          dealer: dealer,
+          titles: titles,
+          won: won + 1,
+          lost: lost,
+          best: best > round + 1 ? best : round + 1);
 
-  /// Match perdu : nouveau tournoi (les titres restent).
-  TourState restart() => TourState(titles: titles);
+  /// Match perdu : nouveau tournoi (titres et statistiques gardés).
+  TourState restart() =>
+      TourState(titles: titles, won: won, lost: lost + 1, best: best);
 
   Map<String, int> toJson() => {
         'round': round,
@@ -68,7 +107,10 @@ class TourState {
         'ns': ns,
         'ew': ew,
         'dealer': dealer,
-        'titles': titles
+        'titles': titles,
+        'won': won,
+        'lost': lost,
+        'best': best,
       };
   static TourState fromJson(Map m) {
     int g(String k, int d) => (m[k] as num?)?.toInt() ?? d;
@@ -79,6 +121,9 @@ class TourState {
       ew: g('ew', 11).clamp(0, 22),
       dealer: g('dealer', 0) & 3,
       titles: g('titles', 0).clamp(0, 1 << 20),
+      won: g('won', 0).clamp(0, 1 << 20),
+      lost: g('lost', 0).clamp(0, 1 << 20),
+      best: g('best', 0).clamp(0, kTourLevels.length - 1),
     );
   }
 }

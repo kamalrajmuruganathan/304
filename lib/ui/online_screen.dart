@@ -11,6 +11,7 @@ import '../engine/engine.dart';
 import '../l10n/app_localizations.dart';
 import '../net/client.dart';
 import '../net/voice.dart';
+import '../achievements.dart';
 import '../settings.dart';
 import 'skin.dart';
 import '../sound.dart';
@@ -62,8 +63,15 @@ class OnlineLobbyScreen extends StatefulWidget {
   /// Ouvert depuis « Table publique » de l'accueil : on cherche une table
   /// tout de suite (prénom du profil).
   final bool autoQuick;
+
+  /// Ouvert depuis « À deux contre les bots » : table privée créée tout de
+  /// suite, puis invitation proposée (l'ami prend la place de partenaire).
+  final bool autoCreate;
   const OnlineLobbyScreen(
-      {super.key, this.initialCode, this.autoQuick = false});
+      {super.key,
+      this.initialCode,
+      this.autoQuick = false,
+      this.autoCreate = false});
   @override
   State<OnlineLobbyScreen> createState() => _OnlineLobbyScreenState();
 }
@@ -85,6 +93,10 @@ class _OnlineLobbyScreenState extends State<OnlineLobbyScreen> {
     if (widget.autoQuick) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _quick();
+      });
+    } else if (widget.autoCreate) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _create();
       });
     }
     loadSavedTable().then((t) {
@@ -109,6 +121,10 @@ class _OnlineLobbyScreenState extends State<OnlineLobbyScreen> {
     return n.isEmpty ? AppLocalizations.of(context)!.defaultPlayer : n;
   }
 
+  void _create() => _connect((c) => c
+    ..connect()
+    ..create(_playerName, avatar: avatar.value));
+
   void _quick() => _connect((c) => c
     ..connect()
     ..quick(_playerName, avatar: avatar.value));
@@ -129,8 +145,10 @@ class _OnlineLobbyScreenState extends State<OnlineLobbyScreen> {
           m['t'] == 'reconnected' ||
           m['t'] == 'watching') {
         _sub?.cancel();
-        Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => OnlineGameScreen(client: c)));
+        Navigator.of(context).pushReplacement(MaterialPageRoute(
+            builder: (_) => OnlineGameScreen(
+                client: c,
+                openInvite: widget.autoCreate && m['t'] == 'joined')));
       } else if (m['t'] == 'error' || m['t'] == 'disconnected') {
         _sub?.cancel();
         c.dispose();
@@ -211,11 +229,7 @@ class _OnlineLobbyScreenState extends State<OnlineLobbyScreen> {
             ],
             const SizedBox(height: 20),
             FilledButton(
-              onPressed: _busy
-                  ? null
-                  : () => _connect((c) => c
-                    ..connect()
-                    ..create(_playerName, avatar: avatar.value)),
+              onPressed: _busy ? null : _create,
               child: Text(l.createTable),
             ),
             const SizedBox(height: 28),
@@ -282,7 +296,11 @@ class _OnlineLobbyScreenState extends State<OnlineLobbyScreen> {
 // ---------------------------- TABLE EN LIGNE ---------------------------------
 class OnlineGameScreen extends StatefulWidget {
   final GameClient client;
-  const OnlineGameScreen({super.key, required this.client});
+
+  /// Ouvrir le partage de l'invitation dès l'arrivée (« À deux contre les bots »).
+  final bool openInvite;
+  const OnlineGameScreen(
+      {super.key, required this.client, this.openInvite = false});
   @override
   State<OnlineGameScreen> createState() => _OnlineGameScreenState();
 }
@@ -334,6 +352,11 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
     v = c.last;
     if (v != null && v!.phase != 'scored') _tokensBefore = Map.of(v!.tokens);
     if (c.code != null && c.token != null) saveTable(c.code!, c.token!);
+    if (widget.openInvite && c.code != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) shareInvite(context, c.code!);
+      });
+    }
     _s1 = c.states.listen((view) {
       _sounds(v, view);
       // annonce « Caps » d'un joueur : affichée à toute la table
@@ -490,6 +513,8 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
     final before = old?.currentTrick.length ?? 0;
     final after = now.currentTrick.length;
     if (now.phase == 'scored' && old?.phase != 'scored') {
+      // succès « En ligne » : une donne finie à une table
+      if (!now.spectating) unlockAchievements(const ['online']);
       final sc = now.lastScore;
       if (sc != null) {
         final us = (now.spectating ? 0 : now.you) % 2 == 0 ? 'NS' : 'EW';

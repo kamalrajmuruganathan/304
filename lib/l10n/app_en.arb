@@ -691,5 +691,117 @@
   },
   "rankDelete": "Delete my leaderboard data",
   "rankDeleteAsk": "Your name, scores and friends will be erased from the server. Your friends will no longer see you.",
-  "rankDeleteOk": "Delete"
+  "rankDeleteOk": "Delete",
+  "newPlayerTitle": "New to 304?",
+  "newPlayerText": "Learn the rules in 2 minutes, then play against the bots.",
+  "playWithOthers": "With other players",
+  "duoTitle": "Two of you vs the bots",
+  "duoSub": "Invite a friend: you team up against 2 bots",
+  "settingsTitle": "Settings",
+  "shortGame": "Short game (5 deals)",
+  "shortGameSub": "The team with the most tokens after 5 deals wins",
+  "shortDeal": "Short game · deal {n} of {total}",
+  "@shortDeal": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "shortWon": "Short game won!",
+  "shortLost": "Short game lost.",
+  "achTitle": "Achievements",
+  "achCount": "{n} of {total} achievements",
+  "@achCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "achReward": "Reward: the “Trophy” card back at {n} achievements.",
+  "@achReward": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "achNew": "New achievement: {name}",
+  "@achNew": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "backTrophy": "Trophy",
+  "trophyHint": "Earn {n} achievements to unlock it.",
+  "@trophyHint": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "ach_first_win": "First win",
+  "ach_first_win_d": "Win a solo game",
+  "ach_bid200": "Bold",
+  "ach_bid200_d": "Make a bid of at least 200 as the bidder",
+  "ach_bid250": "Big bidder",
+  "ach_bid250_d": "Make a bid of at least 250 as the bidder",
+  "ach_caps": "Caps!",
+  "ach_caps_d": "Your team makes a successful Caps call",
+  "ach_pcc": "Lone wolf",
+  "ach_pcc_d": "Win a Partner Close Caps",
+  "ach_hard_win": "Expert",
+  "ach_hard_win_d": "Win a solo game against Hard opponents",
+  "ach_tour_win": "Champion",
+  "ach_tour_win_d": "Win the tournament against the bots",
+  "ach_daily_win": "Deal of the day",
+  "ach_daily_win_d": "Win tokens on the deal of the day",
+  "ach_streak7": "Regular",
+  "ach_streak7_d": "Play the deal of the day 7 days in a row",
+  "ach_deals100": "Seasoned",
+  "ach_deals100_d": "Play 100 deals",
+  "ach_friend": "Among friends",
+  "ach_friend_d": "Add a friend to the leaderboard",
+  "ach_online": "Online",
+  "ach_online_d": "Finish a deal online",
+  "fbTitle": "Give feedback",
+  "fbIntro": "Your feedback helps improve the game. It is sent without your name.",
+  "fbNote": "Your rating",
+  "fbHint": "What you like, what's missing, a bug…",
+  "fbSend": "Send",
+  "fbThanks": "Thanks for your feedback!",
+  "fbEmpty": "Give a rating or write a few words.",
+  "fbError": "Couldn't send. Try again later.",
+  "tourStats": "Tournaments won: {titles} · matches won: {won} · matches lost: {lost}",
+  "@tourStats": {
+    "placeholders": {
+      "titles": {
+        "type": "int"
+      },
+      "won": {
+        "type": "int"
+      },
+      "lost": {
+        "type": "int"
+      }
+    }
+  },
+  "tourBest": "Best round reached: {round}",
+  "@tourBest": {
+    "placeholders": {
+      "round": {
+        "type": "String"
+      }
+    }
+  }
 }

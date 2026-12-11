@@ -9,6 +9,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:game304/l10n/app_localizations.dart';
 import 'package:game304/main.dart';
@@ -408,8 +410,9 @@ void main() {
     final l = lookupAppLocalizations(const Locale('fr'));
     addTearDown(() => soloSave.value = null);
     // partie mémorisée par une session précédente (app fermée à 14 - 8)
-    SharedPreferences.setMockInitialValues(
-        {'solo304': jsonEncode({'ns': 14, 'ew': 8, 'dealer': 2})});
+    SharedPreferences.setMockInitialValues({
+      'solo304': jsonEncode({'ns': 14, 'ew': 8, 'dealer': 2})
+    });
     await loadSettings();
     expect(soloSave.value?.ns, 14);
     await tester.pumpWidget(const Game304App(locale: Locale('fr')));
@@ -451,6 +454,7 @@ void main() {
     final l = lookupAppLocalizations(const Locale('fr'));
     addTearDown(() => botLevel.value = 'normal');
     await tester.pumpWidget(const Game304App(locale: Locale('fr')));
+    await openSettings(tester);
     // titre de carte (en majuscules dans les thèmes Cristal et Nuit)
     expect(
         find.text(l.botLevel).evaluate().length +

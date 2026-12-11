@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../settings.dart';
+import '../tournament.dart';
 import 'skin.dart';
 
 Color get _gold => sk.accent;
@@ -43,6 +44,23 @@ class StatsScreen extends StatelessWidget {
                 Text(l.gamesRecord(st.gamesWon, st.gamesLost)),
                 const SizedBox(height: 4),
                 Text(l.streaks(st.streak, st.bestStreak)),
+                // tournoi contre les bots
+                ValueListenableBuilder<TourState>(
+                  valueListenable: tour,
+                  builder: (context, t, _) => t.won + t.lost + t.titles == 0
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                              '${l.tourStats(t.titles, t.won, t.lost)}\n'
+                              '${l.tourBest([
+                                l.tourRound0,
+                                l.tourRound1,
+                                l.tourRound2
+                              ][t.best])}',
+                              key: const ValueKey('tour-stats')),
+                        ),
+                ),
                 const SizedBox(height: 24),
                 Text(l.yourBids,
                     style: TextStyle(

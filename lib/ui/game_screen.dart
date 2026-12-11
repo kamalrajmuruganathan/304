@@ -5,6 +5,7 @@ import '../engine/engine.dart';
 import '../ai/bots.dart';
 import '../ai/hard.dart';
 import '../l10n/app_localizations.dart';
+import '../achievements.dart';
 import '../daily.dart';
 import '../net/ranking.dart';
 import '../settings.dart';
@@ -16,6 +17,7 @@ import 'recap.dart';
 import 'caps.dart';
 import 'leave.dart';
 import 'replay.dart';
+import 'achievements_screen.dart' show achievementText;
 import 'invite.dart' show shareDaily;
 
 // Palette « table royale » (miroir du prototype web validé).
@@ -37,7 +39,12 @@ class GameScreen extends StatefulWidget {
       {super.key,
       this.resume = false,
       this.daily = false,
-      this.tournament = false});
+      this.tournament = false,
+      this.short = false});
+
+  /// Partie courte : 5 donnes, l'équipe qui a le plus de jetons gagne
+  /// (égalité : donne décisive). Ne touche pas à la partie solo mémorisée.
+  final bool short;
 
   /// Tournoi contre les bots (lib/tournament.dart) : match de 6 donnes,
   /// niveau des adversaires fixé par le tour.
@@ -135,7 +142,7 @@ class _GameScreenState extends State<GameScreen> {
     _lastTrick = null;
     _tokensAtStart = Map.of(e.tokens);
     // la donne du jour ne touche pas à la partie solo mémorisée
-    if (!widget.daily && !widget.tournament) {
+    if (!widget.daily && !widget.tournament && !widget.short) {
       saveSolo(e.tokens['NS']!, e.tokens['EW']!, e.dealer);
     }
     e.newHand();
@@ -623,11 +630,55 @@ class _GameScreenState extends State<GameScreen> {
 
   String _roundName(int r) => [l.tourRound0, l.tourRound1, l.tourRound2][r];
 
+  /// Partie courte : donnes jouées.
+  int _shortDeals = 0;
+  static const kShortDeals = 5;
+  bool get _shortOver =>
+      matchFinished(_shortDeals, e.tokens['NS']!, e.tokens['EW']!, kShortDeals);
+
+  /// Succès gagnés par cette donne : notés, et renvoyés pour l'affichage.
+  List<String> _achieve(Map<String, dynamic> s,
+      {String? gameWinner, bool champion = false, int? dailyDelta}) {
+    final ids = achievementsForDeal(
+      score: s,
+      takerIsMe: e.trumpMaker == human,
+      gameWinner: gameWinner,
+      level: _level,
+      mode: widget.daily
+          ? 'daily'
+          : widget.tournament
+              ? 'tournament'
+              : 'solo',
+      champion: champion,
+      dailyDelta: dailyDelta,
+      dailyStreak: widget.daily && dailyDelta != null ? daily.value.streak : 0,
+      dealsPlayed: stats.value.played,
+    );
+    final fresh = [
+      for (final id in kAchievements)
+        if (ids.contains(id) && !achievements.value.containsKey(id)) id
+    ];
+    if (fresh.isNotEmpty) unlockAchievements(fresh);
+    return fresh;
+  }
+
+  String _achLines(List<String> ids) =>
+      ids.map((id) => l.achNew(achievementText(l, id).$1)).join('\n');
+
   void _showResult(Map<String, dynamic> r) {
     final s = r['score'] as Map<String, dynamic>;
     final nsWon =
         s['success'] == true ? s['tmTeam'] == 'NS' : s['tmTeam'] == 'EW';
     final over = r['gameOver'] == true;
+    if (widget.short) _shortDeals++;
+    // fin de partie : partie solo (0 jeton) ou partie courte (5 donnes)
+    final String? winner = widget.short
+        ? (_shortOver
+            ? (e.tokens['NS']! > e.tokens['EW']! ? 'NS' : 'EW')
+            : null)
+        : (over && !widget.daily && !widget.tournament
+            ? r['gameWinner'] as String?
+            : null);
     // score mémorisé dès le résultat (l'app peut être fermée sur la fenêtre) ;
     // partie finie : rien à reprendre
     if (widget.daily) {
@@ -639,6 +690,8 @@ class _GameScreenState extends State<GameScreen> {
     } else if (widget.tournament) {
       saveTour(
           tour.value.afterDeal(e.tokens['NS']!, e.tokens['EW']!, e.dealer));
+    } else if (widget.short) {
+      // partie courte : rien à mémoriser
     } else if (over) {
       clearSolo();
     } else {
@@ -649,15 +702,21 @@ class _GameScreenState extends State<GameScreen> {
         won: nsWon,
         score: s,
         takerIsMe: e.trumpMaker == human,
-        gameWinner: over && !widget.daily && !widget.tournament
-            ? r['gameWinner'] as String?
-            : null);
+        gameWinner: winner);
+    final t = tour.value;
+    final newAch = _achieve(s,
+        gameWinner: winner,
+        champion: widget.tournament &&
+            t.matchWon &&
+            t.round == kTourLevels.length - 1,
+        dailyDelta: widget.daily && _official ? e.tokens['NS']! - 11 : null);
     // partie gagnée : dos de cartes / tapis débloqués
     final unlocked = newlyUnlocked(wonBefore, stats.value.gamesWon)
         .map((k) => l.unlocked(_unlockName(k)))
         .join('\n');
     if (widget.daily) {
-      _showDailyResult(nsWon, s, replay: DealReplay.fromJson(e.replayJson()));
+      _showDailyResult(nsWon, s,
+          replay: DealReplay.fromJson(e.replayJson()), achieved: newAch);
       return;
     }
     playSfx(nsWon ? Sfx.win : Sfx.lose);
@@ -687,6 +746,25 @@ class _GameScreenState extends State<GameScreen> {
             const SizedBox(height: 8),
             Text(_tourLine(),
                 key: const ValueKey('tour-status'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: _gold, fontWeight: FontWeight.bold)),
+          ],
+          if (widget.short) ...[
+            const SizedBox(height: 8),
+            Text(
+                _shortOver
+                    ? (winner == 'NS' ? l.shortWon : l.shortLost)
+                    : (_shortDeals >= kShortDeals
+                        ? l.tourExtra
+                        : l.shortDeal(_shortDeals, kShortDeals)),
+                key: const ValueKey('short-status'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: _gold, fontWeight: FontWeight.bold)),
+          ],
+          if (newAch.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(_achLines(newAch),
+                key: const ValueKey('achieved'),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: _gold, fontWeight: FontWeight.bold)),
           ],
@@ -720,6 +798,20 @@ class _GameScreenState extends State<GameScreen> {
             ),
           if (widget.tournament)
             _tourButton()
+          else if (widget.short)
+            FilledButton(
+              key: const ValueKey('short-continue'),
+              onPressed: () {
+                final done = _shortOver;
+                Navigator.of(context).pop();
+                if (done) {
+                  e.tokens = {'NS': 11, 'EW': 11};
+                  _shortDeals = 0;
+                }
+                _startHand();
+              },
+              child: Text(_shortOver ? l.playAgain : l.nextDeal),
+            )
           else
             FilledButton(
               onPressed: () {
@@ -778,7 +870,7 @@ class _GameScreenState extends State<GameScreen> {
 
   /// Fin de la donne du jour : score (jetons ±, points), partage, retour.
   void _showDailyResult(bool nsWon, Map<String, dynamic> s,
-      {DealReplay? replay}) {
+      {DealReplay? replay, List<String> achieved = const []}) {
     final delta = e.tokens['NS']! - 11;
     final score = l.dailyScore(delta > 0 ? '+$delta' : '$delta', e.pointsNS);
     showDialog<void>(
@@ -811,6 +903,13 @@ class _GameScreenState extends State<GameScreen> {
             const SizedBox(height: 4),
             Text(l.dailyStreak(daily.value.streak),
                 style: TextStyle(color: _dim, fontSize: 12)),
+          ],
+          if (achieved.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(_achLines(achieved),
+                key: const ValueKey('achieved'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: _gold, fontWeight: FontWeight.bold)),
           ],
           const SizedBox(height: 12),
           DealRecap(
