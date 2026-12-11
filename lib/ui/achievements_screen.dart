@@ -23,6 +23,12 @@ import 'skin.dart';
       _ => (l.ach_online, l.ach_online_d),
     };
 
+/// « 2026-12-10 » → « 10/12/2026 ».
+String _date(String iso) {
+  final p = iso.split('-');
+  return p.length == 3 ? '${p[2]}/${p[1]}/${p[0]}' : iso;
+}
+
 class AchievementsScreen extends StatelessWidget {
   const AchievementsScreen({super.key});
 
@@ -63,7 +69,7 @@ class AchievementsScreen extends StatelessWidget {
                         style: TextStyle(
                             fontWeight:
                                 got ? FontWeight.bold : FontWeight.normal)),
-                    subtitle: Text(got ? '$desc · ${have[id]}' : desc),
+                    subtitle: Text(got ? '$desc · ${_date(have[id]!)}' : desc),
                   );
                 }),
             ],

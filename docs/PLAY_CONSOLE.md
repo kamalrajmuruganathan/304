@@ -70,6 +70,7 @@ les **messages du chat**. Déclaration recommandée (prudente, cohérente avec `
 | Infos personnelles → **Nom** (pseudonyme libre, peut être inventé) | Oui | Non | **Non** (gardé pour le classement, si activé) | Non (facultatif : un nom par défaut est proposé) | Fonctionnalité de l'application |
 | Activité dans les applis → **Autres actions** (parties solo jouées/gagnées, score de la donne du jour, amis ajoutés — classement) | Oui | Non | Non | Non (classement facultatif) | Fonctionnalité de l'application |
 | Identifiants de l'appareil ou autres → **Autres identifiants** (identifiant aléatoire du classement, pas celui de l'appareil) | Oui | Non | Non | Non | Fonctionnalité de l'application |
+| Activité dans les applis → **Autres contenus générés par l'utilisateur** (avis : note + texte libre, sans nom ni identifiant) | Oui | Non | Non | Non (bouton « Donner mon avis ») | Fonctionnalité de l'application / Communications du développeur |
 | Messages → **Autres messages dans l'application** (chat de table) | Oui | Non | Oui | Non | Fonctionnalité de l'application |
 | Audio → **Enregistrements vocaux ou sonores** (chat vocal, transmis en direct, jamais enregistré) | Oui | Non | Oui | Non | Fonctionnalité de l'application |
 
@@ -93,6 +94,7 @@ pas ces transferts comme un partage).
 | Coordonnées | e-mail de contact (obligatoire, public) ; site web facultatif : `https://kamalrajmuruganathan.github.io/304/` |
 
 ## 7. Test fermé (obligatoire pour un compte personnel récent)
+Messages prêts à envoyer aux testeurs (4 langues) : `docs/TESTEURS.md`.
 1. **Tester → Tests fermés → Créer un canal** (ou utiliser « Alpha »).
 2. **Testeurs** : créer une liste d'e-mails (comptes Google) avec **au moins 12 personnes**.
 3. **Créer une release** → téléverser `304.aab` (télécharger depuis la dernière release

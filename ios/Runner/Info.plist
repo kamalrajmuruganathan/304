@@ -4,6 +4,21 @@
 <dict>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Le micro sert au chat vocal des tables privées (304).</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.kjtech.game304</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>game304</string>
+			</array>
+		</dict>
+	</array>
+	<key>FlutterDeepLinkingEnabled</key>
+	<false/>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
