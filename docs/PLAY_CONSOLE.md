@@ -74,6 +74,10 @@ les **messages du chat**. Déclaration recommandée (prudente, cohérente avec `
 | Messages → **Autres messages dans l'application** (chat de table) | Oui | Non | Oui | Non | Fonctionnalité de l'application |
 | Audio → **Enregistrements vocaux ou sonores** (chat vocal, transmis en direct, jamais enregistré) | Oui | Non | Oui | Non | Fonctionnalité de l'application |
 
+Rappel quotidien : notification **locale** (permission Android `POST_NOTIFICATIONS`, demandée seulement
+quand le joueur active le rappel dans Réglages, et `RECEIVE_BOOT_COMPLETED` pour le reprogrammer après un
+redémarrage) : aucune donnée envoyée, rien à déclarer dans « Sécurité des données ».
+
 Tout le reste : **non collecté** (préférences et statistiques détaillées restent sur l'appareil).
 « Partagé » = Non : Render et Supabase sont des prestataires qui hébergent pour nous (Google ne compte
 pas ces transferts comme un partage).

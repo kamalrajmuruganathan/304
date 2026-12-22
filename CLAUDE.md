@@ -56,6 +56,11 @@ lib/
                            statistiques (won/lost/best) ; `matchFinished` sert aussi à la partie courte (5 donnes)
   achievements.dart        12 succès (`ach304`), `achievementsForDeal` (lu dans le score du moteur), dos « Trophée » à 6
   net/feedback.dart        avis des joueurs → Supabase `g304_envoyer_avis` (note + texte, sans nom)
+  festival.dart            fêtes : Thai Pongal (13-17 janv.) et Nouvel An tamoul/cingalais (12-16 avril) → vœux sur
+                           l'accueil + dos de cartes offert (`fest304` : pongal, avurudu), `festivalClock` pour les tests
+  reminder.dart            rappel quotidien de la donne du jour (flutter_local_notifications, notification locale,
+                           `remind304` = heure ; Android/iPhone seulement ; `reminderScheduler` remplaçable en test)
+  ui/replay_link.dart      partager une donne : encodage compact (1 caractère par carte) dans `?replay=…`
   ui/game_screen.dart      table « royale » solo vs 3 bots (UI Flutter)
   ui/online_screen.dart    salon (créer/rejoindre code, reprise de table) + table en ligne (chat, bandeau de reconnexion)
   ui/tutorial_screen.dart  tutoriel « Apprendre le 304 » en 4 langues
@@ -110,6 +115,8 @@ test/tournament_test.dart  tournoi : règles du match, enchaînement des tours, 
 deploy/supabase/g304_classement.sql  tables g304_* + fonctions (déjà posé sur le projet Supabase partagé)
 deploy/supabase/g304_avis.sql        table des avis (posée) ; lecture : Supabase → Table editor → g304_avis
 test/home_features_test.dart  accueil, succès, dos Trophée, avis (faux serveur), partie courte, stats du tournoi
+test/extras_test.dart      lien de donne (60 donnes aller-retour), fêtes, rappel, tutoriel guidé joué à l'écran
+tool/guided_seed.dart      recherche de la donne du tutoriel guidé (graine 22 retenue : `kGuidedSeed`)
 test/helpers.dart          openSettings / closeSettings (les réglages ne sont plus sur l'accueil)
 tool/export_traductions.py → docs/relecture/traductions_{ta,si}.csv (relecture native, notice README.md)
 docs/TESTEURS.md           kit du test fermé Play Store : marche à suivre + messages en 4 langues
@@ -287,7 +294,7 @@ l'annonce d'un bot s'affiche en bandeau (solo et en ligne).
 |---|---|
 | Prototype web `prototype/304.html` | ✅ **Validé** : >100 000 donnes simulées (invariants : points=304, 8 plis, jetons=22, coups légaux) + test d'interface jsdom (80 donnes via les boutons, 0 erreur, en FR/EN/TA/SI) |
 | Moteur Dart, IA Dart | ✅ **Compilés (Flutter 3.47.6 / Dart 3.13.5) et identiques au prototype** : test différentiel `test/prototype_equivalence_test.dart` — 24 parties / 915 donnes (PCC, atouts gâchés, coupes à l'atout posé, jeu ouvert et fermé, 21 annonces Caps : 4 réussies, 17 Wrong Caps — siège 0 qui oublie ou annonce trop tôt dans certaines parties) rejouées avec le même générateur aléatoire : chaque enchère, carte, pli, score et ligne du journal est identique |
-| Tests Dart | ✅ `flutter test` : 132/132 (11/12/2026 : accueil, succès, avis, partie courte, à deux contre les bots ; 04/11/2026 : classement entre amis contre un faux serveur, tournoi ; 30/10/2026 : 4 thèmes, accueil + 4 donnes par thème ; 21/10/2026 : serveur résistant aux messages piégés, une place par connexion, place d'un absent reprise en table publique ; IA difficile — coups légaux, sans triche, plus forte — ; revoir la donne en 4 langues ; donne du jour — générateur, essai officiel/entraînement, série, écran — ; profil et dos/tapis à débloquer ; table publique, spectateur, prénom/avatar côté serveur et à l'écran ; Caps/Wrong Caps : positions construites + 300 parties bots parfaits sans Wrong Caps + joueur qui oublie ou annonce trop tôt + bouton Caps en solo et action serveur, liens d'invitation `game304://` et `intent://`, micro coupé, chat vocal : signalisation serveur + logique de liaison, niveau facile : 300 parties + UI, reprise d'une partie solo, bot remplaçant un joueur parti ou déconnecté, tables sans joueur figées, réactions traduites, lien d'invitation, quitter la partie avec confirmation, tablette portrait 800×1280, salon créer/rejoindre à l'écran, double toucher rapide sur une carte, stats, écran Statistiques en tamoul, grandes cartes + 4 couleurs sur 360×640, récap de donne, coupe à l'atout posé : 300 parties, régression 300 parties, PCC, 24 parties différentielles, serveur WebSocket dont chat et reconnexion, tests d'interface solo/en ligne, animations, i18n) ; `flutter analyze` : 0 remarque |
+| Tests Dart | ✅ `flutter test` : 139/139 (22/12/2026 : tutoriel guidé, fêtes, rappel, lien de donne ; 11/12/2026 : accueil, succès, avis, partie courte, à deux contre les bots ; 04/11/2026 : classement entre amis contre un faux serveur, tournoi ; 30/10/2026 : 4 thèmes, accueil + 4 donnes par thème ; 21/10/2026 : serveur résistant aux messages piégés, une place par connexion, place d'un absent reprise en table publique ; IA difficile — coups légaux, sans triche, plus forte — ; revoir la donne en 4 langues ; donne du jour — générateur, essai officiel/entraînement, série, écran — ; profil et dos/tapis à débloquer ; table publique, spectateur, prénom/avatar côté serveur et à l'écran ; Caps/Wrong Caps : positions construites + 300 parties bots parfaits sans Wrong Caps + joueur qui oublie ou annonce trop tôt + bouton Caps en solo et action serveur, liens d'invitation `game304://` et `intent://`, micro coupé, chat vocal : signalisation serveur + logique de liaison, niveau facile : 300 parties + UI, reprise d'une partie solo, bot remplaçant un joueur parti ou déconnecté, tables sans joueur figées, réactions traduites, lien d'invitation, quitter la partie avec confirmation, tablette portrait 800×1280, salon créer/rejoindre à l'écran, double toucher rapide sur une carte, stats, écran Statistiques en tamoul, grandes cartes + 4 couleurs sur 360×640, récap de donne, coupe à l'atout posé : 300 parties, régression 300 parties, PCC, 24 parties différentielles, serveur WebSocket dont chat et reconnexion, tests d'interface solo/en ligne, animations, i18n) ; `flutter analyze` : 0 remarque |
 | i18n Flutter (FR/EN/TA/SI) | ✅ Câblée (§9) : `test/i18n_test.dart` joue des donnes en en/ta/si via l'UI et échoue sur tout texte français ou latin resté en dur (sensibilité vérifiée) ; l'écran en ligne est testé en tamoul. **Rendu vérifié à l'œil** (captures Chromium du build web, 360×640 et 390×844, ta/si/fr) |
 | Serveur Dart | ✅ Compilé (`dart compile exe`) et lancé : `/health` = ok ; partie complète jouée par 2 clients WebSocket (créateur siège 0, partenaire siège 2) + 2 bots jusqu'à 0 jeton, 0 erreur, aucun blocage ; 20/20 coups illégaux rejetés |
 | UI Flutter solo (game_screen, main) | ✅ **Testée par widget tests** (`test/ui_solo_test.dart`) : 45 donnes jouées en touchant les vrais boutons/cartes sur téléphone 390×844, petit écran 360×640 et tablette 1024×768 ; campagne longue `--dart-define=DEALS=300` : 300 donnes, 0 erreur, tous les cas couverts (preneur, choix d'atout, fermé/ouvert, face cachée, dernier pli à l'atout posé, PCC). Rendu regardé sur captures Chromium (build web) ; ⚠️ jamais vu sur un vrai téléphone |
@@ -485,6 +492,21 @@ JS, blocage, ou texte non traduit après bascule de langue.
   9. **iPhone** : workflow `ios.yml` ; Info.plist : schéma `game304://`, `FlutterDeepLinkingEnabled=false`,
      `ITSAppUsesNonExemptEncryption=false`. Toujours pas de signature ni d'App Store (Mac + 99 $/an).
   Flutter 3.50 : `material.dart` signalé « obsolète » (simples infos, la CI tolère avec `--no-fatal-infos`).
+
+- **Fait (22/12/2026, « tout »)** :
+  - **Tutoriel guidé** (`GameScreen(guided: true)`) : donne fixe `kGuidedSeed` = 22 (générateur de la donne du jour,
+    identique natif/web) : Sud entame, devient preneur à 180, voit entamer, suivre et jouer face cachée. Un cadre
+    « guide » explique chaque étape ; bouton doré pour l'enchère conseillée, carte conseillée qui brille (Conseil
+    automatique). Ne compte ni dans les stats ni dans les succès. Entrées : carte « Nouveau au 304 ? » de l'accueil et
+    bas du tutoriel (pas en haut : le test de défilement tapait dessus en tamoul). Fin : « Jouer une partie ».
+  - **Fêtes** : vœux + dos de cartes Pongal / Nouvel An, offerts pendant la fête et gardés ensuite.
+  - **Rappel quotidien** (Réglages → Options : Non / 9 h / 13 h / 19 h) : `zonedSchedule` en UTC recalculé à chaque
+    ouverture (heure d'été sans paquet de fuseaux). Android : desugaring + récepteurs dans le manifeste. ⚠️ Jamais vu
+    s'afficher sur un vrai téléphone.
+  - **Partager une donne** : bouton de « Revoir la donne » → lien `…/304/app/?replay=…` (< 400 caractères) qui ouvre la
+    donne sur le web. Bug trouvé par le test aller-retour : l'atout posé joué face cachée (marque `b`).
+  - Flutter 3.50.3 (10/12) : dans `i18n_test`, un titre du tutoriel affiché est classé « hors écran » par les finders →
+    `find.text(…, skipOffstage: false)`.
 
 ## 10. Publication — pièges déjà identifiés
 

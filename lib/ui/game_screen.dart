@@ -30,6 +30,11 @@ const _red = Color(0xFFB12B2B);
 Color get _txt => sk.text;
 Color get _dim => sk.dim;
 
+/// Donne du tutoriel guidé (générateur de la donne du jour, identique sur
+/// téléphone et sur le web) : Sud entame, devient preneur à 180 et voit
+/// entamer, suivre la couleur et jouer face cachée (tool/guided_seed.dart).
+const kGuidedSeed = 22;
+
 /// Écran de jeu : table royale câblée au moteur (solo vs 3 bots).
 /// La logique de flux reflète le contrôleur du prototype validé ; toute la
 /// logique de règles reste dans Engine. Prévu pour basculer plus tard sur
@@ -40,7 +45,13 @@ class GameScreen extends StatefulWidget {
       this.resume = false,
       this.daily = false,
       this.tournament = false,
-      this.short = false});
+      this.short = false,
+      this.guided = false});
+
+  /// Tutoriel guidé : une donne fixe (graine [kGuidedSeed]) jouée pas à pas,
+  /// avec un guide qui explique chaque étape et montre le bon coup. Ne compte
+  /// pas dans les statistiques.
+  final bool guided;
 
   /// Partie courte : 5 donnes, l'équipe qui a le plus de jetons gagne
   /// (égalité : donne décisive). Ne touche pas à la partie solo mémorisée.
@@ -65,8 +76,14 @@ class _GameScreenState extends State<GameScreen> {
   /// sur grand écran.
   double get _k => cardScale * autoCardScale(MediaQuery.sizeOf(context));
 
-  late final Engine e =
-      widget.daily ? Engine(rng: DailyRandom(dailySeed(_day))) : Engine();
+  late final Engine e = widget.daily
+      ? Engine(rng: DailyRandom(dailySeed(_day)))
+      : widget.guided
+          ? Engine(rng: DailyRandom(kGuidedSeed))
+          : Engine();
+
+  /// Texte du guide (tutoriel guidé), au-dessus du message.
+  String _coach = '';
 
   /// Jour de la donne du jour (fixé à l'ouverture de l'écran).
   final String _day = dayKey();
@@ -142,7 +159,10 @@ class _GameScreenState extends State<GameScreen> {
     _lastTrick = null;
     _tokensAtStart = Map.of(e.tokens);
     // la donne du jour ne touche pas à la partie solo mémorisée
-    if (!widget.daily && !widget.tournament && !widget.short) {
+    if (!widget.daily &&
+        !widget.tournament &&
+        !widget.short &&
+        !widget.guided) {
       saveSolo(e.tokens['NS']!, e.tokens['EW']!, e.dealer);
     }
     e.newHand();
@@ -201,13 +221,17 @@ class _GameScreenState extends State<GameScreen> {
     }
     if (e.bidTurn == human) {
       final legal = e.legalBids();
+      final advice = widget.guided ? botBid(e, human) : null;
       setState(() {
         msg =
             '${l.bid1You(e.handPoints(human))} ${e.highBid != null ? l.bestBid('${e.highBid}', _seat(e.highBidder!)) : l.noBidYet}';
         tip = l.bid1Hint;
+        if (widget.guided) {
+          _coach = advice != null ? l.coachBid('$advice') : l.coachPass;
+        }
         actions = [
           for (final v in legal)
-            _btn('$v', () {
+            _btn('$v', gold: widget.guided && v == advice, () {
               e.placeBid(v);
               setState(_nextBid);
             }),
@@ -228,6 +252,7 @@ class _GameScreenState extends State<GameScreen> {
       setState(() {
         msg = l.thinking(_seat(e.bidTurn));
         actions = [];
+        if (widget.guided) _coach = '';
       });
       _bots(() {
         e.placeBid(botBid(e, e.bidTurn));
@@ -257,6 +282,10 @@ class _GameScreenState extends State<GameScreen> {
         msg = l.youWinR1;
         tip = l.trumpTip;
         actions = [];
+        if (widget.guided) {
+          _coach = l.coachTrump;
+          _hinted = botChooseTrump(e, human).key; // carte à poser
+        }
       });
     } else {
       setState(() {
@@ -288,9 +317,12 @@ class _GameScreenState extends State<GameScreen> {
         });
         return;
       }
+      final advice2 = widget.guided ? botBid2(e, human) : null;
       setState(() {
         msg = l.bid2You(e.handPoints(human));
         tip = l.bid2Hint;
+        if (widget.guided)
+          _coach = advice2 == null ? l.coachBid2 : l.coachBid('$advice2');
         actions = [
           for (final v in legal.take(5))
             _btn('$v', () {
@@ -302,7 +334,7 @@ class _GameScreenState extends State<GameScreen> {
               e.placeBid2('PCC');
               setState(_stepBid2);
             }, gold: true),
-          _btn(l.pass, () {
+          _btn(l.pass, gold: widget.guided && advice2 == null, () {
             e.placeBid2(null);
             setState(_stepBid2);
           }),
@@ -382,6 +414,7 @@ class _GameScreenState extends State<GameScreen> {
       setState(() {
         msg = l.openOrClosed;
         tip = l.openHint;
+        if (widget.guided) _coach = l.coachClosed;
         actions = [
           _btn(l.closedGame, () {
             e.startPlayClosed();
@@ -432,6 +465,13 @@ class _GameScreenState extends State<GameScreen> {
         tip = e.trumpOpen && t != null
             ? l.trumpOpenHint('${kSuitSym[t]} ${_suitName(t)}')
             : l.trumpHiddenHint;
+        if (widget.guided) {
+          _coach = e.currentTrick.isEmpty
+              ? l.coachLead
+              : facedown
+                  ? l.coachFacedown
+                  : l.coachFollow;
+        }
         actions = [
           _btn(_hintLabel, _showPlayHint),
           if (_lastTrick != null) _btn(l.lastTrickBtn, _openLastTrick),
@@ -444,11 +484,14 @@ class _GameScreenState extends State<GameScreen> {
                 gold: true, key: const ValueKey('call-caps')),
         ];
       });
+      // tutoriel guidé : la carte conseillée brille d'emblée
+      if (widget.guided) _showPlayHint();
     } else {
       setState(() {
         msg = l.botPlays(_seat(seat));
         if (e.soloMode && e.mutedSeat == human) tip = l.pccOut;
         actions = [];
+        if (widget.guided) _coach = l.coachWait;
       });
       if (botCallCaps(e, seat)) {
         e.callCaps(seat); // le bot annonce Caps avant d'entamer
@@ -626,7 +669,11 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   /// Niveau des adversaires : celui du tour en tournoi, sinon le réglage.
-  String get _level => widget.tournament ? tour.value.level : botLevel.value;
+  String get _level => widget.tournament
+      ? tour.value.level
+      : widget.guided
+          ? 'normal'
+          : botLevel.value;
 
   String _roundName(int r) => [l.tourRound0, l.tourRound1, l.tourRound2][r];
 
@@ -669,6 +716,10 @@ class _GameScreenState extends State<GameScreen> {
     final s = r['score'] as Map<String, dynamic>;
     final nsWon =
         s['success'] == true ? s['tmTeam'] == 'NS' : s['tmTeam'] == 'EW';
+    if (widget.guided) {
+      _showGuidedDone(nsWon);
+      return;
+    }
     final over = r['gameOver'] == true;
     if (widget.short) _shortDeals++;
     // fin de partie : partie solo (0 jeton) ou partie courte (5 donnes)
@@ -821,6 +872,58 @@ class _GameScreenState extends State<GameScreen> {
               },
               child: Text(over ? l.playAgain : l.nextDeal),
             ),
+        ],
+      ),
+    );
+  }
+
+  /// Fin du tutoriel guidé : résultat, puis une vraie partie ou l'accueil.
+  void _showGuidedDone(bool nsWon) {
+    playSfx(nsWon ? Sfx.win : Sfx.lose);
+    setState(() {
+      msg = nsWon ? l.dealWon : l.dealLost;
+      _coach = '';
+      actions = [];
+    });
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        key: const ValueKey('guided-done'),
+        scrollable: true,
+        backgroundColor: sk.dialog,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: _goldD)),
+        title: Text(l.coachDoneTitle,
+            style: TextStyle(color: _gold, fontWeight: FontWeight.bold)),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text('${nsWon ? l.dealWon : l.dealLost} · ${l.coachDoneText}',
+              style: TextStyle(color: _dim)),
+          const SizedBox(height: 12),
+          DealRecap(
+            tricks: (e.trickWinsNS, e.trickWinsEW),
+            points: (e.pointsNS, e.pointsEW),
+            tokens: (e.tokens['NS']!, e.tokens['EW']!),
+            delta: e.tokens['NS']! - _tokensAtStart['NS']!,
+          ),
+        ]),
+        actions: [
+          TextButton(
+              key: const ValueKey('guided-home'),
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                Navigator.of(context).pop();
+              },
+              child: Text(l.backHome)),
+          FilledButton(
+              key: const ValueKey('guided-play'),
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                Navigator.of(context).pushReplacement(
+                    MaterialPageRoute(builder: (_) => const GameScreen()));
+              },
+              child: Text(l.coachPlayReal)),
         ],
       ),
     );
@@ -1445,8 +1548,33 @@ class _GameScreenState extends State<GameScreen> {
             Text('${l.dailyDeal} · $_day',
                 key: const ValueKey('daily-label'),
                 style: TextStyle(color: _gold, fontSize: 11)),
+          if (widget.guided && _coach.isNotEmpty)
+            Container(
+              key: const ValueKey('coach'),
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: _gold.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: _gold),
+              ),
+              child:
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(Icons.school_outlined, color: _gold, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                    child: Text(_coach,
+                        style: TextStyle(
+                            color: _txt,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600))),
+              ]),
+            ),
           Text(msg, style: TextStyle(color: _txt, fontSize: 13)),
-          if (tip.isNotEmpty) ...[
+          // tutoriel guidé : le guide remplace la ligne d'aide (place gagnée
+          // pour la table sur petit écran)
+          if (tip.isNotEmpty && !(widget.guided && _coach.isNotEmpty)) ...[
             const SizedBox(height: 4),
             Text(tip, style: TextStyle(color: _dim, fontSize: 11.5)),
           ],

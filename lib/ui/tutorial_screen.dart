@@ -6,6 +6,7 @@
 // ============================================================================
 import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
+import 'game_screen.dart';
 import 'skin.dart';
 
 /// Sections (titre, texte) par langue.
@@ -212,6 +213,15 @@ class TutorialScreen extends StatelessWidget {
               Text(body, style: const TextStyle(fontSize: 14, height: 1.45)),
               const SizedBox(height: 18),
             ],
+            // apprendre en jouant : une donne guidée pas à pas
+            SkinPrimaryButton(
+              key: const ValueKey('guided-start'),
+              label: l.guidedStart,
+              icon: Icons.school_outlined,
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => const GameScreen(guided: true))),
+            ),
+            const SizedBox(height: 20),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(),
               child: Text(l.gotIt),

@@ -803,5 +803,62 @@
         "type": "String"
       }
     }
-  }
+  },
+  "guidedStart": "Play a guided deal",
+  "coachTitle": "Guide",
+  "coachBid": "Bidding: you say how many points (out of 304) your team will make with North. Your hand is good: bid {bid} (gold button).",
+  "@coachBid": {
+    "placeholders": {
+      "bid": {
+        "type": "String"
+      }
+    }
+  },
+  "coachPass": "Bidding: your hand is too weak to promise points. Pass.",
+  "coachTrump": "You won the bidding! Tap the glowing card: it is placed face down and its suit becomes trump, the strongest suit of the deal.",
+  "coachBid2": "Second round: with 8 cards you may go up to 250 or more, but it's risky. Here, pass.",
+  "coachClosed": "Closed game: trump stays secret from the other players. It's the usual choice: tap “Closed game”.",
+  "coachLead": "Your turn to lead the trick. The glowing card is the best one: tap it.",
+  "coachFollow": "Follow the led suit: you must when you have it. The glowing card is advised.",
+  "coachFacedown": "You don't have the led suit: your card goes face down. If it's a trump, it cuts and can win the trick.",
+  "coachWait": "The others are playing. The trick goes to the strongest card of the led suit, unless a trump cuts.",
+  "coachDoneTitle": "Tutorial complete!",
+  "coachDoneText": "You know how to bid, choose trump and play tricks. Ready for a real game?",
+  "coachPlayReal": "Play a game",
+  "replayShare": "Share this deal",
+  "replayShareText": "Look at this 304 deal: {link}",
+  "@replayShareText": {
+    "placeholders": {
+      "link": {
+        "type": "String"
+      }
+    }
+  },
+  "festPongal": "Happy Thai Pongal!",
+  "festNewYear": "Happy Tamil and Sinhala New Year!",
+  "festGift": "Gift: the “{name}” card back. Choose it in Settings.",
+  "@festGift": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "backPongal": "Pongal",
+  "backAvurudu": "New Year",
+  "festHintPongal": "Given during Thai Pongal (13 to 17 January).",
+  "festHintNewYear": "Given during the Tamil and Sinhala New Year (12 to 16 April).",
+  "remindLabel": "Deal of the day reminder",
+  "remindAt": "{h}:00",
+  "@remindAt": {
+    "placeholders": {
+      "h": {
+        "type": "int"
+      }
+    }
+  },
+  "remindTitle": "304 · Deal of the day",
+  "remindBody": "The deal of the day is waiting: the same for everyone!",
+  "remindDenied": "Notifications are blocked: allow them in the phone's settings.",
+  "replayCopied": "Deal link copied: paste it into a message."
 }

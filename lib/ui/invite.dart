@@ -62,7 +62,7 @@ Future<void> openInAndroidApp(String code) async {
 /// Ordinateur (web) : copie dans le presse-papiers.
 Future<void> shareInvite(BuildContext context, String code) async {
   final l = AppLocalizations.of(context)!;
-  await _shareText(context, l.inviteText(inviteLink(code), code), l.linkCopied);
+  await shareText(context, l.inviteText(inviteLink(code), code), l.linkCopied);
 }
 
 /// Lien qui ouvre directement la donne du jour (app web).
@@ -80,13 +80,12 @@ bool dailyFromUrl([Uri? uri]) {
 /// Partage le score de la donne du jour (même logique que l'invitation).
 Future<void> shareDaily(BuildContext context, String day, String score) async {
   final l = AppLocalizations.of(context)!;
-  await _shareText(
+  await shareText(
       context, l.dailyShareText(day, score, dailyLink()), l.scoreCopied);
 }
 
 /// Feuille de partage du téléphone, sinon copie (message [copied]).
-Future<void> _shareText(
-    BuildContext context, String text, String copied) async {
+Future<void> shareText(BuildContext context, String text, String copied) async {
   final messenger = ScaffoldMessenger.of(context);
   final mobile = defaultTargetPlatform == TargetPlatform.android ||
       defaultTargetPlatform == TargetPlatform.iOS;

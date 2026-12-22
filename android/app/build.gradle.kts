@@ -19,12 +19,16 @@ val uploadStoreFile = keyValue("storeFile", "ANDROID_KEYSTORE_PATH")
 
 android {
     namespace = "com.kjtech.game304"
-    compileSdk = flutter.compileSdkVersion
+    // 37 : exigé par flutter_local_notifications 23 et androidx.core 1.19 (rappel de
+    // la donne du jour) ; targetSdk inchangé, donc aucun changement à l'exécution
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // exigé par flutter_local_notifications (rappel de la donne du jour)
+        isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
@@ -70,4 +74,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
