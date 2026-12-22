@@ -19,7 +19,9 @@ val uploadStoreFile = keyValue("storeFile", "ANDROID_KEYSTORE_PATH")
 
 android {
     namespace = "com.kjtech.game304"
-    compileSdk = flutter.compileSdkVersion
+    // 37 : exigé par flutter_local_notifications 23 et androidx.core 1.19 (rappel de
+    // la donne du jour) ; targetSdk inchangé, donc aucun changement à l'exécution
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
