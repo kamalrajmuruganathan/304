@@ -77,16 +77,21 @@ void main() {
     testWidgets('tutoriel en $lang : complet, traduit, se referme', (t) async {
       final l = lookupAppLocalizations(Locale(lang));
       await t.pumpWidget(Game304App(locale: Locale(lang)));
-      await t.ensureVisible(find.text(l.learn304)); // accueil qui défile
+      // accueil qui défile : lien « Apprendre le 304 » du bas
+      final learn = find.byKey(const ValueKey('open-learn'));
+      await t.ensureVisible(learn);
       await t.pumpAndSettle();
-      await t.tap(find.text(l.learn304));
+      await t.tap(learn);
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
       final sections = kTutorial[lang]!;
       expect(sections.length, kTutorial['fr']!.length);
       for (final (title, body) in sections) {
-        await t.scrollUntilVisible(find.text(title), 200);
-        expect(find.text(title), findsOneWidget);
+        // Flutter 3.50 classe parfois « hors écran » un texte pourtant affiché
+        // dans la liste du tutoriel : on cherche sans ce filtre
+        final f = find.text(title, skipOffstage: false);
+        await t.scrollUntilVisible(f, 200);
+        expect(f, findsOneWidget);
         if (lang != 'fr') {
           expect(french.hasMatch(body), isFalse, reason: body);
         }

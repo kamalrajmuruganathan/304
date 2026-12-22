@@ -179,7 +179,9 @@ const kBacks = [
   'emerald',
   'ruby',
   'peacock',
-  'trophy'
+  'trophy',
+  'pongal', // dos de fête (lib/festival.dart)
+  'avurudu',
 ];
 const kFelts = ['green', 'blue', 'violet', 'crimson', 'midnight', 'sand'];
 
@@ -277,6 +279,31 @@ BoxDecoration cardBackDecoration({double radius = 7}) {
             Color(0xFF9B1B30),
             Color(0xFF6A0F20),
             Color(0xFF6A0F20)
+          ],
+          stops: [0, 0.5, 0.5, 1],
+          tileMode: TileMode.repeated,
+        ),
+      );
+    case 'pongal': // Thai Pongal : soleil, curcuma, liseré rouge
+      return BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: const Color(0xFFB3261E), width: 2),
+        gradient: const RadialGradient(
+            colors: [Color(0xFFFFE082), Color(0xFFF9A825), Color(0xFFE65100)],
+            stops: [0, 0.5, 1]),
+      );
+    case 'avurudu': // Nouvel An : vert et rouge, liseré doré
+      return BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: const Color(0xFFE3C565), width: 1.5),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment(-0.7, -0.7),
+          colors: [
+            Color(0xFF1B7F3B),
+            Color(0xFF1B7F3B),
+            Color(0xFFB71C1C),
+            Color(0xFFB71C1C)
           ],
           stops: [0, 0.5, 0.5, 1],
           tileMode: TileMode.repeated,

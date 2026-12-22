@@ -8,6 +8,8 @@ import 'package:flutter/material.dart' hide Card;
 import '../engine/engine.dart';
 import '../l10n/app_localizations.dart';
 import '../settings.dart';
+import 'invite.dart' show shareText;
+import 'replay_link.dart';
 import 'skin.dart';
 
 Color get _gold => sk.accent;
@@ -240,7 +242,15 @@ class _ReplayScreenState extends State<ReplayScreen> {
     final trump = r.trumpSuit == null ? '—' : kSuitSym[r.trumpSuit]!;
     return Scaffold(
       backgroundColor: sk.bg,
-      appBar: AppBar(title: Text(l.replayTitle)),
+      appBar: AppBar(title: Text(l.replayTitle), actions: [
+        // envoyer cette donne à un ami (lien, sans serveur)
+        IconButton(
+            key: const ValueKey('replay-share'),
+            tooltip: l.replayShare,
+            onPressed: () => shareText(context,
+                l.replayShareText(replayLink(widget.replay)), l.replayCopied),
+            icon: const Icon(Icons.share)),
+      ]),
       body: SafeArea(
         child: Column(children: [
           Container(

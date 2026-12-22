@@ -7,13 +7,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'l10n/app_localizations.dart';
 import 'achievements.dart';
 import 'daily.dart';
+import 'festival.dart';
 import 'pwa.dart';
+import 'reminder.dart';
 import 'net/ranking.dart';
 import 'settings.dart';
 import 'tournament.dart';
 import 'ui/achievements_screen.dart';
 import 'ui/feedback.dart';
 import 'ui/game_screen.dart';
+import 'ui/replay.dart';
+import 'ui/replay_link.dart';
 import 'ui/online_screen.dart';
 import 'ui/profile.dart';
 import 'ui/ranking_screen.dart';
@@ -53,8 +57,11 @@ Future<void> main() async {
   await Ranking.load();
   await loadTour();
   await loadAchievements();
+  await loadFestival();
+  await loadReminder();
   // dos « Trophée » choisi mais plus mérité (données effacées) : repli
   if (cardBack.value == 'trophy' && !trophyUnlocked()) cardBack.value = 'royal';
+  if (festivalBackLocked(cardBack.value)) cardBack.value = 'royal';
   // appli Android ouverte par un lien d'invitation (game304://table/ABCD)
   String? code;
   if (!kIsWeb) {
@@ -101,7 +108,8 @@ class Game304App extends StatelessWidget {
           theme: skinTheme(skinOf(skin)),
           home: HomeScreen(
               inviteCode: inviteCode ?? tableFromUrl(),
-              openDaily: inviteCode == null && dailyFromUrl()),
+              openDaily: inviteCode == null && dailyFromUrl(),
+              openReplay: inviteCode == null ? replayFromUrl() : null),
         ),
       ),
     );
@@ -109,8 +117,12 @@ class Game304App extends StatelessWidget {
 }
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, this.inviteCode, this.openDaily = false});
+  const HomeScreen(
+      {super.key, this.inviteCode, this.openDaily = false, this.openReplay});
   final String? inviteCode;
+
+  /// Donne partagée par lien (`?replay=…`) : affichée directement.
+  final DealReplay? openReplay;
 
   /// Lien de partage de la donne du jour (`?daily=1`) : on y va directement.
   final bool openDaily;
@@ -126,6 +138,12 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     watchPwa(); // web : bouton « Installer l'appli » quand c'est possible
+    // rappel quotidien : reprogrammé à chaque ouverture (heure d'été, langue)
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final l = AppLocalizations.of(context)!;
+      refreshReminder(l.remindTitle, l.remindBody);
+    });
     // lien d'invitation reçu pendant que l'appli est déjà ouverte
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       try {
@@ -143,6 +161,18 @@ class _HomeScreenState extends State<HomeScreen> {
         if (!mounted) return;
         Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => const GameScreen(daily: true)));
+      });
+    }
+    // donne partagée : vue « Revoir la donne » (sièges Sud/Est/Nord/Ouest)
+    final shared = widget.openReplay;
+    if (shared != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final l = AppLocalizations.of(context)!;
+        Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => ReplayScreen(
+                replay: shared,
+                names: [l.mSud, l.seatEast, l.seatNorth, l.seatWest])));
       });
     }
     // lien d'invitation : on arrive directement au salon, code pré-rempli
@@ -207,6 +237,23 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                   ),
+                  // fête (Thai Pongal, Nouvel An tamoul et cingalais) : vœux + cadeau
+                  if (festivalOn() case final f?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: SkinCard(
+                        key: const ValueKey('festival'),
+                        title: f == 'pongal' ? l.festPongal : l.festNewYear,
+                        child: Row(children: [
+                          Icon(Icons.celebration, color: sk.accent),
+                          const SizedBox(width: 10),
+                          Expanded(
+                              child: Text(l.festGift(f == 'pongal'
+                                  ? l.backPongal
+                                  : l.backAvurudu))),
+                        ]),
+                      ),
+                    ),
                   // nouveau joueur (aucune donne jouée) : apprendre d'abord
                   ValueListenableBuilder(
                     valueListenable: stats,
@@ -232,6 +279,16 @@ class _HomeScreenState extends State<HomeScreen> {
                                       icon:
                                           const Icon(Icons.menu_book_outlined),
                                       label: Text(l.learn304),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    OutlinedButton.icon(
+                                      key: const ValueKey('new-player-guided'),
+                                      onPressed: () => Navigator.of(context)
+                                          .push(MaterialPageRoute(
+                                              builder: (_) => const GameScreen(
+                                                  guided: true))),
+                                      icon: const Icon(Icons.school_outlined),
+                                      label: Text(l.guidedStart),
                                     ),
                                   ]),
                             ),
@@ -558,6 +615,8 @@ class SettingsScreen extends StatelessWidget {
                                 'ruby': l.backRuby,
                                 'peacock': l.backPeacock,
                                 'trophy': l.backTrophy,
+                                'pongal': l.backPongal,
+                                'avurudu': l.backAvurudu,
                               },
                               onSelect: setCardBack,
                               lockKind: 'back',
@@ -631,6 +690,11 @@ class SettingsScreen extends StatelessWidget {
                               options: {'on': l.on, 'off': l.off},
                               onSelect: setSound,
                               keyPrefix: 'sound'),
+                          // rappel quotidien (Android, iPhone ; pas sur le web)
+                          if (reminderSupported) ...[
+                            const SizedBox(height: 14),
+                            const _ReminderRow(),
+                          ],
                           const SizedBox(height: 14),
                           Text(l.speed,
                               style: TextStyle(color: sk.dim, fontSize: 13)),
@@ -664,6 +728,42 @@ class SettingsScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Réglage du rappel de la donne du jour : Non / 9 h / 13 h / 19 h.
+class _ReminderRow extends StatelessWidget {
+  const _ReminderRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    Future<void> pick(int? h) async {
+      final messenger = ScaffoldMessenger.of(context);
+      final ok = await setReminder(h, l.remindTitle, l.remindBody);
+      if (!ok) messenger.showSnackBar(SnackBar(content: Text(l.remindDenied)));
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(l.remindLabel, style: TextStyle(color: sk.dim, fontSize: 13)),
+      const SizedBox(height: 8),
+      ValueListenableBuilder<int?>(
+        valueListenable: reminderHour,
+        builder: (context, h, _) => Wrap(spacing: 8, runSpacing: 8, children: [
+          ChoiceChip(
+              key: const ValueKey('remind-off'),
+              label: Text(l.off),
+              selected: h == null,
+              onSelected: (_) => pick(null)),
+          for (final x in kReminderHours)
+            ChoiceChip(
+                key: ValueKey('remind-$x'),
+                label: Text(l.remindAt(x)),
+                selected: h == x,
+                onSelected: (_) => pick(x)),
+        ]),
+      ),
+    ]);
   }
 }
 
@@ -772,7 +872,22 @@ class _OptionRow extends StatelessWidget {
                   runSpacing: 8,
                   children: [
                     for (final e in options.entries)
-                      if (lockKind == 'back' &&
+                      if (lockKind == 'back' && festivalBackLocked(e.key))
+                        // dos de fête : offert pendant la fête
+                        Tooltip(
+                          message: e.key == 'pongal'
+                              ? AppLocalizations.of(context)!.festHintPongal
+                              : AppLocalizations.of(context)!.festHintNewYear,
+                          triggerMode: TooltipTriggerMode.tap,
+                          child: ChoiceChip(
+                            key: ValueKey('$keyPrefix-${e.key}'),
+                            avatar: const Icon(Icons.lock, size: 16),
+                            label: Text(e.value),
+                            selected: false,
+                            onSelected: null,
+                          ),
+                        )
+                      else if (lockKind == 'back' &&
                           e.key == 'trophy' &&
                           !trophyUnlocked(ach.length))
                         Tooltip(
