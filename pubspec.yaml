@@ -36,6 +36,7 @@ flutter:
   assets:
     - assets/
     - assets/sounds/
+    - assets/music/
   fonts:
     # ♠ ♣ ♦ ♥ (sous-ensemble de Noto Sans Symbols 2, licence OFL :
     # assets/fonts/OFL-NotoSansSymbols2.txt) — évite de dépendre du

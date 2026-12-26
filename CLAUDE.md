@@ -61,6 +61,11 @@ lib/
   reminder.dart            rappel quotidien de la donne du jour (flutter_local_notifications, notification locale,
                            `remind304` = heure ; Android/iPhone seulement ; `reminderScheduler` remplaçable en test)
   ui/replay_link.dart      partager une donne : encodage compact (1 caractère par carte) dans `?replay=…`
+  challenge.dart           défi entre amis : graine (DailyRandom) + score dans `?defi=…&d=&p=&n=`, verdict
+  history.dart             historique des 30 dernières donnes (`hist304`, donne encodée) ; ui/history_screen.dart
+  net/backup.dart          sauvegarde de la progression (Supabase g304_sauver / g304_restaurer, clé de 8 car.)
+  music.dart               musique d'ambiance (assets/music/ambiance.mp3, composée par tool/make_music.py)
+  ui/a11y.dart             nom des cartes pour les lecteurs d'écran (cardLabel)
   ui/game_screen.dart      table « royale » solo vs 3 bots (UI Flutter)
   ui/online_screen.dart    salon (créer/rejoindre code, reprise de table) + table en ligne (chat, bandeau de reconnexion)
   ui/tutorial_screen.dart  tutoriel « Apprendre le 304 » en 4 langues
@@ -116,6 +121,8 @@ deploy/supabase/g304_classement.sql  tables g304_* + fonctions (déjà posé sur
 deploy/supabase/g304_avis.sql        table des avis (posée) ; lecture : Supabase → Table editor → g304_avis
 test/home_features_test.dart  accueil, succès, dos Trophée, avis (faux serveur), partie courte, stats du tournoi
 test/extras_test.dart      lien de donne (60 donnes aller-retour), fêtes, rappel, tutoriel guidé joué à l'écran
+test/more_test.dart        défi (lien, donne jouée, verdict), historique, sauvegarde (faux serveur), musique, accessibilité
+deploy/supabase/g304_sauvegarde.sql  sauvegarde + clé de récupération + limite d'essais (posée sur Supabase)
 tool/guided_seed.dart      recherche de la donne du tutoriel guidé (graine 22 retenue : `kGuidedSeed`)
 test/helpers.dart          openSettings / closeSettings (les réglages ne sont plus sur l'accueil)
 tool/export_traductions.py → docs/relecture/traductions_{ta,si}.csv (relecture native, notice README.md)
@@ -294,7 +301,7 @@ l'annonce d'un bot s'affiche en bandeau (solo et en ligne).
 |---|---|
 | Prototype web `prototype/304.html` | ✅ **Validé** : >100 000 donnes simulées (invariants : points=304, 8 plis, jetons=22, coups légaux) + test d'interface jsdom (80 donnes via les boutons, 0 erreur, en FR/EN/TA/SI) |
 | Moteur Dart, IA Dart | ✅ **Compilés (Flutter 3.47.6 / Dart 3.13.5) et identiques au prototype** : test différentiel `test/prototype_equivalence_test.dart` — 24 parties / 915 donnes (PCC, atouts gâchés, coupes à l'atout posé, jeu ouvert et fermé, 21 annonces Caps : 4 réussies, 17 Wrong Caps — siège 0 qui oublie ou annonce trop tôt dans certaines parties) rejouées avec le même générateur aléatoire : chaque enchère, carte, pli, score et ligne du journal est identique |
-| Tests Dart | ✅ `flutter test` : 139/139 (22/12/2026 : tutoriel guidé, fêtes, rappel, lien de donne ; 11/12/2026 : accueil, succès, avis, partie courte, à deux contre les bots ; 04/11/2026 : classement entre amis contre un faux serveur, tournoi ; 30/10/2026 : 4 thèmes, accueil + 4 donnes par thème ; 21/10/2026 : serveur résistant aux messages piégés, une place par connexion, place d'un absent reprise en table publique ; IA difficile — coups légaux, sans triche, plus forte — ; revoir la donne en 4 langues ; donne du jour — générateur, essai officiel/entraînement, série, écran — ; profil et dos/tapis à débloquer ; table publique, spectateur, prénom/avatar côté serveur et à l'écran ; Caps/Wrong Caps : positions construites + 300 parties bots parfaits sans Wrong Caps + joueur qui oublie ou annonce trop tôt + bouton Caps en solo et action serveur, liens d'invitation `game304://` et `intent://`, micro coupé, chat vocal : signalisation serveur + logique de liaison, niveau facile : 300 parties + UI, reprise d'une partie solo, bot remplaçant un joueur parti ou déconnecté, tables sans joueur figées, réactions traduites, lien d'invitation, quitter la partie avec confirmation, tablette portrait 800×1280, salon créer/rejoindre à l'écran, double toucher rapide sur une carte, stats, écran Statistiques en tamoul, grandes cartes + 4 couleurs sur 360×640, récap de donne, coupe à l'atout posé : 300 parties, régression 300 parties, PCC, 24 parties différentielles, serveur WebSocket dont chat et reconnexion, tests d'interface solo/en ligne, animations, i18n) ; `flutter analyze` : 0 remarque |
+| Tests Dart | ✅ `flutter test` : 145/145 (26/12/2026 : défi, historique, sauvegarde, musique, accessibilité ; 22/12/2026 : tutoriel guidé, fêtes, rappel, lien de donne ; 11/12/2026 : accueil, succès, avis, partie courte, à deux contre les bots ; 04/11/2026 : classement entre amis contre un faux serveur, tournoi ; 30/10/2026 : 4 thèmes, accueil + 4 donnes par thème ; 21/10/2026 : serveur résistant aux messages piégés, une place par connexion, place d'un absent reprise en table publique ; IA difficile — coups légaux, sans triche, plus forte — ; revoir la donne en 4 langues ; donne du jour — générateur, essai officiel/entraînement, série, écran — ; profil et dos/tapis à débloquer ; table publique, spectateur, prénom/avatar côté serveur et à l'écran ; Caps/Wrong Caps : positions construites + 300 parties bots parfaits sans Wrong Caps + joueur qui oublie ou annonce trop tôt + bouton Caps en solo et action serveur, liens d'invitation `game304://` et `intent://`, micro coupé, chat vocal : signalisation serveur + logique de liaison, niveau facile : 300 parties + UI, reprise d'une partie solo, bot remplaçant un joueur parti ou déconnecté, tables sans joueur figées, réactions traduites, lien d'invitation, quitter la partie avec confirmation, tablette portrait 800×1280, salon créer/rejoindre à l'écran, double toucher rapide sur une carte, stats, écran Statistiques en tamoul, grandes cartes + 4 couleurs sur 360×640, récap de donne, coupe à l'atout posé : 300 parties, régression 300 parties, PCC, 24 parties différentielles, serveur WebSocket dont chat et reconnexion, tests d'interface solo/en ligne, animations, i18n) ; `flutter analyze` : 0 remarque |
 | i18n Flutter (FR/EN/TA/SI) | ✅ Câblée (§9) : `test/i18n_test.dart` joue des donnes en en/ta/si via l'UI et échoue sur tout texte français ou latin resté en dur (sensibilité vérifiée) ; l'écran en ligne est testé en tamoul. **Rendu vérifié à l'œil** (captures Chromium du build web, 360×640 et 390×844, ta/si/fr) |
 | Serveur Dart | ✅ Compilé (`dart compile exe`) et lancé : `/health` = ok ; partie complète jouée par 2 clients WebSocket (créateur siège 0, partenaire siège 2) + 2 bots jusqu'à 0 jeton, 0 erreur, aucun blocage ; 20/20 coups illégaux rejetés |
 | UI Flutter solo (game_screen, main) | ✅ **Testée par widget tests** (`test/ui_solo_test.dart`) : 45 donnes jouées en touchant les vrais boutons/cartes sur téléphone 390×844, petit écran 360×640 et tablette 1024×768 ; campagne longue `--dart-define=DEALS=300` : 300 donnes, 0 erreur, tous les cas couverts (preneur, choix d'atout, fermé/ouvert, face cachée, dernier pli à l'atout posé, PCC). Rendu regardé sur captures Chromium (build web) ; ⚠️ jamais vu sur un vrai téléphone |
@@ -507,6 +514,20 @@ JS, blocage, ou texte non traduit après bascule de langue.
     donne sur le web. Bug trouvé par le test aller-retour : l'atout posé joué face cachée (marque `b`).
   - Flutter 3.50.3 (10/12) : dans `i18n_test`, un titre du tutoriel affiché est classé « hors écran » par les finders →
     `find.text(…, skipOffstage: false)`.
+
+- **Fait (26/12/2026, « tout »)** :
+  - **Défi entre amis** (`GameScreen(challenge:)`) : une donne fixée par une graine (générateur de la donne du jour),
+    adversaires normaux ; à la fin, « Envoyer le défi » partage `…/304/app/?defi=GRAINE&d=JETONS&p=POINTS&n=PRÉNOM` ;
+    l'ami joue les mêmes cartes, voit « X vous défie : … », puis le verdict (jetons, puis points) et peut répondre.
+  - **Historique** des 30 dernières donnes (accueil → Historique) : date, mode, enchère, jetons, points ; toucher = revoir.
+  - **Sauvegarde de la progression** (Réglages) : `g304_sauvegarde` (64 Ko max), clé de récupération de 8 caractères ;
+    restauration avec code ami + clé (10 essais/heure : les refus sont renvoyés dans la réponse, pas levés, sinon
+    l'essai serait annulé avec l'exception). Refaite après chaque donne une fois activée. Testée en vrai puis effacée.
+  - **Accessibilité** : chaque carte porte un nom pour TalkBack/VoiceOver (« Valet de Pique, conseillée »), cartes
+    face cachée nommées. Les cartes sont donc maintenant des nœuds d'accessibilité.
+  - **Musique d'ambiance** (Réglages, désactivée par défaut) : boucle originale de 32 s (bourdon + raga Mohanam),
+    pause en arrière-plan. ⚠️ Jamais écoutée : vérifiée seulement par ses mesures (crête −5 dB, RMS −18 dB).
+  - iOS : sur `main`, le job a été annulé deux fois après 15 min sans démarrer (aucune machine macOS attribuée).
 
 ## 10. Publication — pièges déjà identifiés
 

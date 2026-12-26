@@ -6,19 +6,24 @@ import '../ai/bots.dart';
 import '../ai/hard.dart';
 import '../l10n/app_localizations.dart';
 import '../achievements.dart';
+import '../history.dart';
+import '../challenge.dart';
 import '../daily.dart';
+import '../net/backup.dart';
 import '../net/ranking.dart';
 import '../settings.dart';
 import '../tournament.dart';
 import 'skin.dart';
 import '../sound.dart';
+import 'a11y.dart';
 import 'anim.dart';
 import 'recap.dart';
 import 'caps.dart';
 import 'leave.dart';
 import 'replay.dart';
+import 'replay_link.dart' show encodeReplay;
 import 'achievements_screen.dart' show achievementText;
-import 'invite.dart' show shareDaily;
+import 'invite.dart' show shareDaily, shareText;
 
 // Palette « table royale » (miroir du prototype web validé).
 Color get _gold => sk.accent;
@@ -46,7 +51,12 @@ class GameScreen extends StatefulWidget {
       this.daily = false,
       this.tournament = false,
       this.short = false,
-      this.guided = false});
+      this.guided = false,
+      this.challenge});
+
+  /// Défi entre amis (lib/challenge.dart) : une donne fixée par la graine du
+  /// lien, adversaires au niveau normal, puis comparaison avec l'ami.
+  final Challenge? challenge;
 
   /// Tutoriel guidé : une donne fixe (graine [kGuidedSeed]) jouée pas à pas,
   /// avec un guide qui explique chaque étape et montre le bon coup. Ne compte
@@ -80,7 +90,9 @@ class _GameScreenState extends State<GameScreen> {
       ? Engine(rng: DailyRandom(dailySeed(_day)))
       : widget.guided
           ? Engine(rng: DailyRandom(kGuidedSeed))
-          : Engine();
+          : widget.challenge != null
+              ? Engine(rng: DailyRandom(widget.challenge!.seed))
+              : Engine();
 
   /// Texte du guide (tutoriel guidé), au-dessus du message.
   String _coach = '';
@@ -160,6 +172,7 @@ class _GameScreenState extends State<GameScreen> {
     _tokensAtStart = Map.of(e.tokens);
     // la donne du jour ne touche pas à la partie solo mémorisée
     if (!widget.daily &&
+        widget.challenge == null &&
         !widget.tournament &&
         !widget.short &&
         !widget.guided) {
@@ -502,7 +515,9 @@ class _GameScreenState extends State<GameScreen> {
       _bots(() {
         // niveaux : seuls les adversaires (Est/Ouest) changent — « facile » :
         // erreurs au hasard ; « difficile » : IA Monte-Carlo (lib/ai/hard.dart)
-        final opp = teamOf(seat) != teamOf(human) && !widget.daily;
+        final opp = teamOf(seat) != teamOf(human) &&
+            !widget.daily &&
+            widget.challenge == null;
         final c = _level == 'hard' && opp
             ? botPlayHard(e, seat)
             : botPlayLevel(e, seat, easy: _level == 'easy' && opp);
@@ -671,7 +686,7 @@ class _GameScreenState extends State<GameScreen> {
   /// Niveau des adversaires : celui du tour en tournoi, sinon le réglage.
   String get _level => widget.tournament
       ? tour.value.level
-      : widget.guided
+      : widget.guided || widget.challenge != null
           ? 'normal'
           : botLevel.value;
 
@@ -741,8 +756,8 @@ class _GameScreenState extends State<GameScreen> {
     } else if (widget.tournament) {
       saveTour(
           tour.value.afterDeal(e.tokens['NS']!, e.tokens['EW']!, e.dealer));
-    } else if (widget.short) {
-      // partie courte : rien à mémoriser
+    } else if (widget.short || widget.challenge != null) {
+      // partie courte, défi : rien à mémoriser
     } else if (over) {
       clearSolo();
     } else {
@@ -761,10 +776,38 @@ class _GameScreenState extends State<GameScreen> {
             t.matchWon &&
             t.round == kTourLevels.length - 1,
         dailyDelta: widget.daily && _official ? e.tokens['NS']! - 11 : null);
+    // historique (Historique de l'accueil) : la donne complète, pour la revoir
+    final rj = DealReplay.fromJson(e.replayJson());
+    if (rj != null) {
+      addHistory(HistoryEntry(
+        at: DateTime.now(),
+        mode: widget.daily
+            ? 'daily'
+            : widget.tournament
+                ? 'tour'
+                : widget.short
+                    ? 'short'
+                    : widget.challenge != null
+                        ? 'challenge'
+                        : 'solo',
+        bid: s['bid'],
+        success: s['success'] == true,
+        ourBid: s['tmTeam'] == 'NS',
+        delta: e.tokens['NS']! - _tokensAtStart['NS']!,
+        points: e.pointsNS,
+        replay: encodeReplay(rj),
+      ));
+    }
+    // sauvegarde de la progression, si elle est activée
+    backupQuietly();
     // partie gagnée : dos de cartes / tapis débloqués
     final unlocked = newlyUnlocked(wonBefore, stats.value.gamesWon)
         .map((k) => l.unlocked(_unlockName(k)))
         .join('\n');
+    if (widget.challenge != null) {
+      _showChallengeResult(nsWon, s, newAch);
+      return;
+    }
     if (widget.daily) {
       _showDailyResult(nsWon, s,
           replay: DealReplay.fromJson(e.replayJson()), achieved: newAch);
@@ -1055,6 +1098,105 @@ class _GameScreenState extends State<GameScreen> {
     );
   }
 
+  /// Fin d'un défi : mon score, celui de l'ami, verdict, envoi du lien.
+  void _showChallengeResult(
+      bool nsWon, Map<String, dynamic> s, List<String> achieved) {
+    final c = widget.challenge!;
+    final delta = e.tokens['NS']! - 11;
+    String fmt(int d, int p) => l.dailyScore(d > 0 ? '+$d' : '$d', p);
+    final mine = fmt(delta, e.pointsNS);
+    final friend = (c.from ?? '').isEmpty ? l.chFriend : c.from!;
+    final outcome = challengeOutcome(delta, e.pointsNS, c);
+    playSfx(nsWon ? Sfx.win : Sfx.lose);
+    final replay = DealReplay.fromJson(e.replayJson());
+    setState(() {
+      msg = nsWon ? l.dealWon : l.dealLost;
+      actions = [];
+    });
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        key: const ValueKey('challenge-result'),
+        scrollable: true,
+        backgroundColor: sk.dialog,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: _goldD)),
+        title: Text(
+            c.hasScore
+                ? (outcome > 0
+                    ? l.chWin
+                    : outcome < 0
+                        ? l.chLose(friend)
+                        : l.chTie)
+                : (nsWon ? l.dealWon : l.dealLost),
+            key: const ValueKey('challenge-verdict'),
+            style: TextStyle(color: _gold, fontWeight: FontWeight.bold)),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(l.chYou(mine),
+              key: const ValueKey('challenge-mine'),
+              style: TextStyle(
+                  color: _gold, fontSize: 18, fontWeight: FontWeight.w800)),
+          if (c.hasScore) ...[
+            const SizedBox(height: 4),
+            Text(l.chThem(friend, fmt(c.delta!, c.points!)),
+                style: TextStyle(color: _dim, fontSize: 15)),
+          ],
+          if (achieved.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(_achLines(achieved),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: _gold, fontWeight: FontWeight.bold)),
+          ],
+          const SizedBox(height: 12),
+          DealRecap(
+            tricks: (e.trickWinsNS, e.trickWinsEW),
+            points: (e.pointsNS, e.pointsEW),
+            tokens: (e.tokens['NS']!, e.tokens['EW']!),
+            delta: delta,
+          ),
+        ]),
+        actions: [
+          if (replay != null)
+            TextButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => ReplayScreen(replay: replay, names: [
+                        l.seatYou,
+                        l.seatEast,
+                        l.seatNorth,
+                        l.seatWest
+                      ]))),
+              icon: const Icon(Icons.history),
+              label: Text(l.replayTitle),
+            ),
+          TextButton.icon(
+            key: const ValueKey('challenge-share'),
+            onPressed: () => shareText(
+                context,
+                l.chShareText(
+                    mine,
+                    challengeLink(c.seed,
+                        name: playerName.value,
+                        delta: delta,
+                        points: e.pointsNS)),
+                l.chCopied),
+            icon: const Icon(Icons.share),
+            label: Text(c.hasScore ? l.chReply : l.chSend),
+          ),
+          FilledButton(
+            key: const ValueKey('challenge-home'),
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              Navigator.of(context).pop();
+            },
+            child: Text(l.backHome),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// Nom d'un dos de cartes / tapis débloqué ('back:emerald'…).
   String _unlockName(String k) => switch (k) {
         'back:emerald' => '${l.cardBack} · ${l.backEmerald}',
@@ -1138,15 +1280,31 @@ class _GameScreenState extends State<GameScreen> {
                 color: col, fontSize: (big ? 17 : 15) * k, height: 1)),
       ]),
     );
+    // lecteur d'écran : nom de la carte, jouable ou non, conseillée
+    final label = [
+      cardLabel(l, c),
+      if (hinted) l.cardAdvised,
+      if (onTap != null && !playable) l.cardNotPlayable,
+    ].join(', ');
+    final sem = Semantics(
+        label: label,
+        button: onTap != null,
+        enabled: onTap == null || playable,
+        container: true,
+        excludeSemantics: true,
+        child: card);
     return onTap != null
-        ? GestureDetector(key: key, onTap: onTap, child: card)
-        : KeyedSubtree(key: key, child: card);
+        ? GestureDetector(key: key, onTap: onTap, child: sem)
+        : KeyedSubtree(key: key, child: sem);
   }
 
-  Widget _facedown({bool big = true}) => Container(
-        width: big ? 52 * _k : 24,
-        height: big ? 74 * _k : 34,
-        decoration: cardBackDecoration(), // dos choisi dans les réglages
+  Widget _facedown({bool big = true}) => Semantics(
+        label: l.cardFaceDown,
+        child: Container(
+          width: big ? 52 * _k : 24,
+          height: big ? 74 * _k : 34,
+          decoration: cardBackDecoration(), // dos choisi dans les réglages
+        ),
       );
 
   /// [compact] : avatar seul (écran étroit, évite le chevauchement avec la main).
@@ -1544,6 +1702,16 @@ class _GameScreenState extends State<GameScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (widget.challenge?.hasScore ?? false)
+            Builder(builder: (_) {
+              final c = widget.challenge!;
+              final d = c.delta!;
+              return Text(
+                  l.chFrom((c.from ?? '').isEmpty ? l.chFriend : c.from!,
+                      l.dailyScore(d > 0 ? '+$d' : '$d', c.points!)),
+                  key: const ValueKey('challenge-from'),
+                  style: TextStyle(color: _gold, fontSize: 12));
+            }),
           if (widget.daily)
             Text('${l.dailyDeal} · $_day',
                 key: const ValueKey('daily-label'),

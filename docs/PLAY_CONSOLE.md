@@ -71,6 +71,7 @@ les **messages du chat**. Déclaration recommandée (prudente, cohérente avec `
 | Activité dans les applis → **Autres actions** (parties solo jouées/gagnées, score de la donne du jour, amis ajoutés — classement) | Oui | Non | Non | Non (classement facultatif) | Fonctionnalité de l'application |
 | Identifiants de l'appareil ou autres → **Autres identifiants** (identifiant aléatoire du classement, pas celui de l'appareil) | Oui | Non | Non | Non | Fonctionnalité de l'application |
 | Activité dans les applis → **Autres contenus générés par l'utilisateur** (avis : note + texte libre, sans nom ni identifiant) | Oui | Non | Non | Non (bouton « Donner mon avis ») | Fonctionnalité de l'application / Communications du développeur |
+| Activité dans les applis → **Autres actions** (sauvegarde de la progression : statistiques, succès, historique, préférences ; liée au code ami) | Oui | Non | Non | Non (bouton « Sauvegarder ma progression ») | Fonctionnalité de l'application |
 | Messages → **Autres messages dans l'application** (chat de table) | Oui | Non | Oui | Non | Fonctionnalité de l'application |
 | Audio → **Enregistrements vocaux ou sonores** (chat vocal, transmis en direct, jamais enregistré) | Oui | Non | Oui | Non | Fonctionnalité de l'application |
 

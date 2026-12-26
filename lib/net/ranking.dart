@@ -232,6 +232,35 @@ class Ranking {
     return (r['pseudo'] as String?) ?? '';
   }
 
+  /// Sauvegarde de la progression (g304_sauver) : s'inscrit si besoin ;
+  /// renvoie le code ami et la clé de récupération.
+  Future<({String code, String key})> saveBackup(
+      Map<String, Object?> data) async {
+    await ensure();
+    final r =
+        await _call('g304_sauver', {..._auth(), 'p_donnees': data}) as Map;
+    return (code: r['code'] as String, key: r['cle'] as String);
+  }
+
+  /// Récupère une sauvegarde (g304_restaurer) avec le code ami et la clé ;
+  /// l'identité du classement passe sur ce téléphone.
+  Future<Map<String, Object?>> restoreBackup(String code, String key) async {
+    final r = await _call('g304_restaurer', {'p_code': code, 'p_cle': key});
+    if (r is! Map) throw const RankError('other');
+    switch (r['erreur']) {
+      case 'cle':
+        throw const RankError('key');
+      case 'trop':
+        throw const RankError('tries');
+      case 'vide':
+        throw const RankError('empty');
+    }
+    me.value = RankId(r['id'] as String, r['secret'] as String,
+        (r['code'] as String?) ?? code.toUpperCase());
+    await _save();
+    return Map<String, Object?>.from(r['donnees'] as Map);
+  }
+
   /// Efface toutes mes données du serveur, puis l'identité locale.
   Future<void> deleteMe() async {
     if (me.value == null) return;

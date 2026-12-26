@@ -8,6 +8,7 @@ import 'package:flutter/material.dart' hide Card;
 import '../engine/engine.dart';
 import '../l10n/app_localizations.dart';
 import '../settings.dart';
+import 'a11y.dart';
 import 'invite.dart' show shareText;
 import 'replay_link.dart';
 import 'skin.dart';
@@ -124,26 +125,31 @@ class _ReplayScreenState extends State<ReplayScreen> {
 
   Widget _card(Card c, {double w = 30, bool dim = false, bool gold = false}) {
     final col = suitColor(c.suit, ink: _ink, red: _red);
-    return Opacity(
-      opacity: dim ? 0.45 : 1,
-      child: Container(
-        width: w,
-        height: w * 1.42,
-        margin: const EdgeInsets.all(1.5),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [Colors.white, _cream]),
-          borderRadius: BorderRadius.circular(5),
-          border: Border.all(
-              color: gold ? _gold : Colors.black26, width: gold ? 2.5 : 1),
+    return Semantics(
+      label: cardLabel(AppLocalizations.of(context)!, c),
+      container: true,
+      excludeSemantics: true,
+      child: Opacity(
+        opacity: dim ? 0.45 : 1,
+        child: Container(
+          width: w,
+          height: w * 1.42,
+          margin: const EdgeInsets.all(1.5),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [Colors.white, _cream]),
+            borderRadius: BorderRadius.circular(5),
+            border: Border.all(
+                color: gold ? _gold : Colors.black26, width: gold ? 2.5 : 1),
+          ),
+          child: Text('${c.rank}\n${kSuitSym[c.suit]}',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  color: col,
+                  fontWeight: FontWeight.bold,
+                  fontSize: w * 0.34,
+                  height: 1.05)),
         ),
-        child: Text('${c.rank}\n${kSuitSym[c.suit]}',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-                color: col,
-                fontWeight: FontWeight.bold,
-                fontSize: w * 0.34,
-                height: 1.05)),
       ),
     );
   }

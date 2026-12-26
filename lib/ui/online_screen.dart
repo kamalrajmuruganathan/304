@@ -15,6 +15,7 @@ import '../achievements.dart';
 import '../settings.dart';
 import 'skin.dart';
 import '../sound.dart';
+import 'a11y.dart';
 import 'anim.dart';
 import 'recap.dart';
 import 'caps.dart';
@@ -774,18 +775,28 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
               fontSize: width * 0.32,
               height: 1.1)),
     );
+    // lecteur d'écran : nom de la carte
+    final sem = Semantics(
+        label: cardLabel(AppLocalizations.of(context)!, card),
+        button: playable,
+        container: true,
+        excludeSemantics: true,
+        child: w);
     return playable
         ? GestureDetector(
             key: ValueKey('play-${card.key}'),
             onTap: () => _tapCard(card),
-            child: w)
-        : w;
+            child: sem)
+        : sem;
   }
 
-  Widget _back() => Container(
-        width: 50 * _k,
-        height: 72 * _k,
-        decoration: cardBackDecoration(), // dos choisi dans les réglages
+  Widget _back() => Semantics(
+        label: AppLocalizations.of(context)!.cardFaceDown,
+        child: Container(
+          width: 50 * _k,
+          height: 72 * _k,
+          decoration: cardBackDecoration(), // dos choisi dans les réglages
+        ),
       );
 
   Widget _seatLabel(int seat) {
