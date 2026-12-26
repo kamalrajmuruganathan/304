@@ -860,5 +860,122 @@
   "remindTitle": "304 · Deal of the day",
   "remindBody": "The deal of the day is waiting: the same for everyone!",
   "remindDenied": "Notifications are blocked: allow them in the phone's settings.",
-  "replayCopied": "Deal link copied: paste it into a message."
+  "replayCopied": "Deal link copied: paste it into a message.",
+  "chTitle": "Challenge a friend on a deal",
+  "chSub": "Play a deal, then send it: your friend gets exactly the same cards",
+  "chFrom": "{name} challenges you: {score}. Do better with the same cards!",
+  "@chFrom": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "score": {
+        "type": "String"
+      }
+    }
+  },
+  "chYou": "You: {score}",
+  "@chYou": {
+    "placeholders": {
+      "score": {
+        "type": "String"
+      }
+    }
+  },
+  "chThem": "{name}: {score}",
+  "@chThem": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "score": {
+        "type": "String"
+      }
+    }
+  },
+  "chWin": "You win the challenge!",
+  "chLose": "{name} wins the challenge.",
+  "@chLose": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chTie": "A perfect tie!",
+  "chSend": "Send the challenge",
+  "chReply": "Reply to the challenge",
+  "chShareText": "304 challenge: I scored {score} on this deal. Your turn to beat it with the same cards! {link}",
+  "@chShareText": {
+    "placeholders": {
+      "score": {
+        "type": "String"
+      },
+      "link": {
+        "type": "String"
+      }
+    }
+  },
+  "chFriend": "Your friend",
+  "chCopied": "Challenge link copied: paste it into a message.",
+  "histTitle": "History",
+  "histEmpty": "No deal played yet.",
+  "histSolo": "Game",
+  "histShort": "Short game",
+  "histTour": "Tournament",
+  "histChallenge": "Challenge",
+  "histTheirBid": "opponents' bid",
+  "bkTitle": "Progress backup",
+  "bkIntro": "Back up your stats, achievements, history and card backs to get them back on another phone. The backup is tied to your friend code (friends leaderboard).",
+  "bkSave": "Back up my progress",
+  "bkSaveNow": "Back up now",
+  "bkCodes": "Friend code: {code} · Key: {key}",
+  "@bkCodes": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      },
+      "key": {
+        "type": "String"
+      }
+    }
+  },
+  "bkNote": "Write these two codes down: they let you get everything back on another phone. The backup is refreshed after every deal.",
+  "bkLast": "Last backup: {date}",
+  "@bkLast": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "bkRestore": "Restore a backup",
+  "bkRestoreWarn": "This phone's progress will be replaced by the backup's.",
+  "bkCodeHint": "Friend code",
+  "bkKeyHint": "Key (8 characters)",
+  "bkRestoreOk": "Restore",
+  "bkRestored": "Progress restored!",
+  "bkSaved": "Progress backed up.",
+  "bkErrKey": "Wrong friend code or key.",
+  "bkErrTries": "Too many tries: try again in an hour.",
+  "bkErrEmpty": "No backup for this code.",
+  "rankJ": "Jack",
+  "rankQ": "Queen",
+  "rankK": "King",
+  "rankA": "Ace",
+  "cardName": "{rank} of {suit}",
+  "@cardName": {
+    "placeholders": {
+      "rank": {
+        "type": "String"
+      },
+      "suit": {
+        "type": "String"
+      }
+    }
+  },
+  "cardFaceDown": "Face-down card",
+  "cardAdvised": "advised",
+  "cardNotPlayable": "cannot be played",
+  "musicLabel": "Background music"
 }

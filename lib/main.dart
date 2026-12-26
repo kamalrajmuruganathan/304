@@ -6,16 +6,21 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'l10n/app_localizations.dart';
 import 'achievements.dart';
+import 'challenge.dart';
 import 'daily.dart';
 import 'festival.dart';
+import 'history.dart';
+import 'music.dart';
 import 'pwa.dart';
 import 'reminder.dart';
+import 'net/backup.dart';
 import 'net/ranking.dart';
 import 'settings.dart';
 import 'tournament.dart';
 import 'ui/achievements_screen.dart';
 import 'ui/feedback.dart';
 import 'ui/game_screen.dart';
+import 'ui/history_screen.dart';
 import 'ui/replay.dart';
 import 'ui/replay_link.dart';
 import 'ui/online_screen.dart';
@@ -59,6 +64,9 @@ Future<void> main() async {
   await loadAchievements();
   await loadFestival();
   await loadReminder();
+  await loadHistory();
+  await loadBackup();
+  await loadMusic();
   // dos « Trophée » choisi mais plus mérité (données effacées) : repli
   if (cardBack.value == 'trophy' && !trophyUnlocked()) cardBack.value = 'royal';
   if (festivalBackLocked(cardBack.value)) cardBack.value = 'royal';
@@ -109,7 +117,8 @@ class Game304App extends StatelessWidget {
           home: HomeScreen(
               inviteCode: inviteCode ?? tableFromUrl(),
               openDaily: inviteCode == null && dailyFromUrl(),
-              openReplay: inviteCode == null ? replayFromUrl() : null),
+              openReplay: inviteCode == null ? replayFromUrl() : null,
+              openChallenge: inviteCode == null ? challengeFromUrl() : null),
         ),
       ),
     );
@@ -118,7 +127,14 @@ class Game304App extends StatelessWidget {
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen(
-      {super.key, this.inviteCode, this.openDaily = false, this.openReplay});
+      {super.key,
+      this.inviteCode,
+      this.openDaily = false,
+      this.openReplay,
+      this.openChallenge});
+
+  /// Défi reçu par lien (`?defi=…`) : la donne s'ouvre directement.
+  final Challenge? openChallenge;
   final String? inviteCode;
 
   /// Donne partagée par lien (`?replay=…`) : affichée directement.
@@ -134,10 +150,16 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   StreamSubscription<Uri>? _links;
 
+  /// Musique d'ambiance : en pause quand l'appli passe en arrière-plan.
+  late final AppLifecycleListener _life = AppLifecycleListener(
+      onPause: pauseMusic, onHide: pauseMusic, onResume: resumeMusic);
+
   @override
   void initState() {
     super.initState();
     watchPwa(); // web : bouton « Installer l'appli » quand c'est possible
+    _life; // écoute du cycle de vie (musique)
+    resumeMusic();
     // rappel quotidien : reprogrammé à chaque ouverture (heure d'été, langue)
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -164,6 +186,14 @@ class _HomeScreenState extends State<HomeScreen> {
       });
     }
     // donne partagée : vue « Revoir la donne » (sièges Sud/Est/Nord/Ouest)
+    final ch = widget.openChallenge;
+    if (ch != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => GameScreen(challenge: ch)));
+      });
+    }
     final shared = widget.openReplay;
     if (shared != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -189,6 +219,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _links?.cancel();
+    _life.dispose();
     super.dispose();
   }
 
@@ -408,6 +439,25 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          // défi : même donne pour un ami, par lien
+                          SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
+                                key: const ValueKey('home-challenge'),
+                                onPressed: () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                        builder: (_) => GameScreen(
+                                            challenge: Challenge(
+                                                newChallengeSeed())))),
+                                icon: const Icon(Icons.sports_kabaddi),
+                                label: Padding(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 6),
+                                  child: Text('${l.chTitle}\n${l.chSub}',
+                                      textAlign: TextAlign.center),
+                                ),
+                              )),
+                          const SizedBox(height: 12),
                           // à deux contre les bots : table privée + invitation
                           SizedBox(
                               width: double.infinity,
@@ -529,6 +579,14 @@ class _HomeScreenState extends State<HomeScreen> {
                           label: Text(
                               '${l.achTitle} ${ach.length}/${kAchievements.length}'),
                         ),
+                      ),
+                      TextButton.icon(
+                        key: const ValueKey('open-history'),
+                        onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                                builder: (_) => const HistoryScreen())),
+                        icon: const Icon(Icons.history),
+                        label: Text(l.histTitle),
                       ),
                       TextButton.icon(
                         key: const ValueKey('open-feedback'),
@@ -690,6 +748,13 @@ class SettingsScreen extends StatelessWidget {
                               options: {'on': l.on, 'off': l.off},
                               onSelect: setSound,
                               keyPrefix: 'sound'),
+                          const SizedBox(height: 14),
+                          _OptionRow(
+                              label: l.musicLabel,
+                              notifier: music,
+                              options: {'on': l.on, 'off': l.off},
+                              onSelect: setMusic,
+                              keyPrefix: 'music'),
                           // rappel quotidien (Android, iPhone ; pas sur le web)
                           if (reminderSupported) ...[
                             const SizedBox(height: 14),
@@ -721,11 +786,130 @@ class SettingsScreen extends StatelessWidget {
                           ),
                         ]),
                   ),
+                  // sauvegarde de la progression (récupérable sur un autre téléphone)
+                  const _BackupCard(),
                 ],
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Carte « Sauvegarde de la progression » des réglages.
+class _BackupCard extends StatefulWidget {
+  const _BackupCard();
+  @override
+  State<_BackupCard> createState() => _BackupCardState();
+}
+
+class _BackupCardState extends State<_BackupCard> {
+  bool _busy = false;
+
+  String _err(AppLocalizations l, Object e) => switch (e) {
+        RankError(code: 'key') => l.bkErrKey,
+        RankError(code: 'tries') => l.bkErrTries,
+        RankError(code: 'empty') => l.bkErrEmpty,
+        RankError(code: 'network') => l.rankErrNetwork,
+        _ => l.rankErrOther,
+      };
+
+  Future<void> _save() async {
+    final l = AppLocalizations.of(context)!;
+    final m = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      await backupNow();
+      m.showSnackBar(SnackBar(content: Text(l.bkSaved)));
+    } catch (e) {
+      m.showSnackBar(SnackBar(content: Text(_err(l, e))));
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _restore() async {
+    final l = AppLocalizations.of(context)!;
+    final code = TextEditingController(), key = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l.bkRestore),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(l.bkRestoreWarn, style: TextStyle(color: sk.dim)),
+          TextField(
+              key: const ValueKey('bk-code'),
+              controller: code,
+              textCapitalization: TextCapitalization.characters,
+              decoration: InputDecoration(labelText: l.bkCodeHint)),
+          TextField(
+              key: const ValueKey('bk-key'),
+              controller: key,
+              textCapitalization: TextCapitalization.characters,
+              decoration: InputDecoration(labelText: l.bkKeyHint)),
+        ]),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(l.cancel)),
+          FilledButton(
+              key: const ValueKey('bk-restore-ok'),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(l.bkRestoreOk)),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final m = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      await restoreBackup(code.text.trim(), key.text.trim());
+      m.showSnackBar(SnackBar(content: Text(l.bkRestored)));
+    } catch (e) {
+      m.showSnackBar(SnackBar(content: Text(_err(l, e))));
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final loc = MaterialLocalizations.of(context);
+    return SkinCard(
+      key: const ValueKey('backup-card'),
+      title: l.bkTitle,
+      child: ValueListenableBuilder<BackupInfo?>(
+        valueListenable: backupInfo,
+        builder: (context, b, _) =>
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (b == null)
+            Text(l.bkIntro)
+          else ...[
+            SelectableText(l.bkCodes(b.code, b.keyShown),
+                key: const ValueKey('bk-codes'),
+                style:
+                    TextStyle(color: sk.accent, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 4),
+            Text(l.bkNote, style: TextStyle(color: sk.dim, fontSize: 13)),
+            const SizedBox(height: 4),
+            Text(
+                l.bkLast(
+                    '${loc.formatShortDate(b.at)} ${loc.formatTimeOfDay(TimeOfDay.fromDateTime(b.at))}'),
+                style: TextStyle(color: sk.dim, fontSize: 12)),
+          ],
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            FilledButton(
+                key: const ValueKey('bk-save'),
+                onPressed: _busy ? null : _save,
+                child: Text(b == null ? l.bkSave : l.bkSaveNow)),
+            OutlinedButton(
+                key: const ValueKey('bk-restore'),
+                onPressed: _busy ? null : _restore,
+                child: Text(l.bkRestore)),
+          ]),
+        ]),
       ),
     );
   }
